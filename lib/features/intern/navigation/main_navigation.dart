@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
+import '../../public_chat/widgets/public_chat_button.dart';
 import '../attendance/pages/attendance_page.dart';
 import '../attendance/pages/history_page.dart';
 import '../logbook/pages/logbook_page.dart';
@@ -34,6 +35,7 @@ class _MainNavigationState extends State<MainNavigation> {
         index: _selectedIndex,
         children: _screens,
       ),
+      floatingActionButton: const PublicChatButton(),
       bottomNavigationBar: AppBottomNav(
         items: _items,
         selectedIndex: _selectedIndex,

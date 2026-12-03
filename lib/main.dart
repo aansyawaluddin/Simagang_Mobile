@@ -17,6 +17,7 @@ import 'features/auth/providers/auth_provider.dart';
 import 'features/intern/logbook/providers/logbook_provider.dart';
 import 'features/mentor/pages/mentor_navigation.dart';
 import 'features/mentor/providers/mentor_providers.dart';
+import 'features/public_chat/providers/public_chat_provider.dart';
 import 'features/intern/micro_skill/providers/micro_skill_provider.dart';
 import 'features/intern/navigation/main_navigation.dart';
 import 'features/intern/sharing_session/providers/sharing_session_provider.dart';
@@ -80,6 +81,8 @@ class MyApp extends StatelessWidget {
         _userScoped(LogbookProvider.new),
         _userScoped(MicroSkillProvider.new),
         _userScoped(SharingSessionProvider.new),
+        // Dipakai intern dan mentor
+        _userScoped(PublicChatProvider.new),
         // Mentor
         _userScoped(MentorDashboardProvider.new),
         _userScoped(MentorInternProvider.new),

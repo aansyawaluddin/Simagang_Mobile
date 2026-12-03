@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
+import '../../public_chat/widgets/public_chat_button.dart';
 import '../../profile/pages/profile_page.dart';
 import '../widgets/mentor_widgets.dart';
 import 'mentor_attendance_page.dart';
@@ -50,6 +51,7 @@ class _MentorNavigationState extends State<MentorNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: _screens),
+      floatingActionButton: const PublicChatButton(),
       bottomNavigationBar: AppBottomNav(items: _items, selectedIndex: _selectedIndex, onTap: _go),
     );
   }

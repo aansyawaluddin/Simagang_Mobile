@@ -16,6 +16,9 @@ class ApiConstants {
   static const String logbooks = '/logbooks';
   static const String microSkills = '/micro-skills';
   static const String sharingSessions = '/sharing-sessions';
+  static const String publicChatMessages = '/public-chat/messages';
+  static const String realtimeConfig = '/realtime/config';
+  static const String broadcastingAuth = '/broadcasting/auth';
 
   // Mentor
   static const String mentorDashboard = '/mentor/dashboard';
