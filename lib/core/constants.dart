@@ -18,6 +18,7 @@ class ApiConstants {
   static const String sharingSessions = '/sharing-sessions';
   static const String publicChatMessages = '/public-chat/messages';
   static const String realtimeConfig = '/realtime/config';
+  static const String workspace = '/workspace';
   static const String broadcastingAuth = '/broadcasting/auth';
 
   // Mentor
