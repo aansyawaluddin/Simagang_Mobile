@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import '../../../shared/providers/user_scoped_provider.dart';
 import '../data/public_chat_message.dart';
-import '../data/public_chat_realtime.dart';
+import '../../../core/reverb_client.dart';
 import '../data/public_chat_service.dart';
 
 /// State Chat Publik untuk intern dan mentor.
@@ -23,7 +23,7 @@ class PublicChatProvider extends ChangeNotifier with UserScopedProvider, Widgets
   static const liveBadgeInterval = Duration(seconds: 60);
 
   final PublicChatService _service = PublicChatService();
-  late final PublicChatRealtime _realtime = PublicChatRealtime(onEvent: _onRealtimeEvent, onLiveChanged: _onLiveChanged);
+  ReverbListener? _realtime;
 
   List<PublicChatMessage> _messages = [];
   List<PublicChatMessage> _pins = [];
@@ -53,7 +53,7 @@ class PublicChatProvider extends ChangeNotifier with UserScopedProvider, Widgets
   String? get error => _error;
 
   /// Tersambung realtime (websocket) atau hanya polling.
-  bool get isLive => _realtime.isLive;
+  bool get isLive => _realtime?.isLive ?? false;
 
   bool get _viewing => _viewers > 0;
 
@@ -104,11 +104,12 @@ class PublicChatProvider extends ChangeNotifier with UserScopedProvider, Widgets
     _timer = null;
     final active = _inForeground && (_viewing || _badgeWatchers > 0);
     if (!active) {
-      _realtime.disconnect();
+      _realtime?.cancel();
+      _realtime = null;
       return;
     }
-    _realtime.connect();
-    final live = _realtime.isLive;
+    _realtime ??= ReverbClient.instance.listen('public-chat', onEvent: _onRealtimeEvent, onLive: _onLiveChanged);
+    final live = isLive;
     final interval = _viewing ? (live ? liveOpenInterval : openInterval) : (live ? liveBadgeInterval : badgeInterval);
     _timer = Timer.periodic(interval, (_) => refresh().catchError((_) {}));
   }
@@ -271,7 +272,9 @@ class PublicChatProvider extends ChangeNotifier with UserScopedProvider, Widgets
     _inFlight = null;
     _refreshAgain = false;
     // Token berganti: sambung ulang dengan token akun baru.
-    _realtime.resetSession();
+    _realtime?.cancel();
+    _realtime = null;
+    ReverbClient.instance.resetSession();
     Future.microtask(() {
       if (!_disposed) _schedule();
     });
@@ -281,7 +284,7 @@ class PublicChatProvider extends ChangeNotifier with UserScopedProvider, Widgets
   void dispose() {
     _disposed = true;
     _timer?.cancel();
-    _realtime.disconnect();
+    _realtime?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
