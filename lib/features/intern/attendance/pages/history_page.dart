@@ -6,6 +6,7 @@ import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/utils/date_formatter.dart';
 import '../../../../shared/widgets/m_ui.dart';
 import '../../../auth/providers/auth_provider.dart';
+import '../../../profile/widgets/profile_avatar_button.dart';
 import '../providers/attendance_history_provider.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -64,18 +65,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         titleSpacing: isTab ? 16 : 0,
         title: const BrandTitle(),
         actions: [
-          if (isTab)
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: GestureDetector(
-                onTap: () => widget.onNavigate?.call(5),
-                child: CircleAvatar(
-                  radius: 19,
-                  backgroundColor: AppColors.heroBorder,
-                  child: CircleAvatar(radius: 17, backgroundImage: NetworkImage(auth.avatarUrl())),
-                ),
-              ),
-            ),
+          if (isTab) const ProfileAvatarButton(fallbackName: 'Peserta'),
         ],
       ),
       body: RefreshIndicator(

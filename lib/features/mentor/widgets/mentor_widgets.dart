@@ -5,6 +5,7 @@ import '../../../core/constants.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/m_ui.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/widgets/profile_avatar_button.dart';
 
 /// Warna menu mentor, mengikuti page-meta.php web.
 class MentorTone {
@@ -289,26 +290,13 @@ class MentorListState extends StatelessWidget {
   }
 }
 
-/// AppBar halaman tab mentor: logo + avatar yang membuka tab Profil.
-PreferredSizeWidget mentorTabAppBar(BuildContext context, {VoidCallback? onProfile}) {
-  final auth = context.watch<AuthProvider>();
+/// AppBar halaman tab mentor. Foto profil membuka halaman Profil.
+PreferredSizeWidget mentorTabAppBar(BuildContext context) {
   return AppBar(
     automaticallyImplyLeading: false,
     titleSpacing: 16,
     title: const BrandTitle(),
-    actions: [
-      Padding(
-        padding: const EdgeInsets.only(right: 16),
-        child: GestureDetector(
-          onTap: onProfile,
-          child: CircleAvatar(
-            radius: 19,
-            backgroundColor: AppColors.heroBorder,
-            child: CircleAvatar(radius: 17, backgroundImage: NetworkImage(auth.avatarUrl(fallbackName: 'Mentor'))),
-          ),
-        ),
-      ),
-    ],
+    actions: const [ProfileAvatarButton(fallbackName: 'Mentor')],
   );
 }
 

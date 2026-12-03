@@ -56,7 +56,7 @@ class _MentorDashboardPageState extends State<MentorDashboardPage> {
     final pending = _n(stats, 'logbook_pending');
 
     return Scaffold(
-      appBar: mentorTabAppBar(context, onProfile: () => widget.onNavigate(MentorNavigation.profileTab)),
+      appBar: mentorTabAppBar(context),
       body: RefreshIndicator(
         onRefresh: dash.fetch,
         child: ListView(

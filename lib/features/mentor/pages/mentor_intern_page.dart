@@ -6,7 +6,6 @@ import '../../../shared/widgets/m_ui.dart';
 import '../providers/mentor_providers.dart';
 import '../widgets/mentor_widgets.dart';
 import 'mentor_intern_detail_page.dart';
-import 'mentor_navigation.dart';
 
 /// Daftar anak bimbingan (aktif / alumni) dengan pencarian.
 class MentorInternPage extends StatefulWidget {
@@ -53,7 +52,7 @@ class _MentorInternPageState extends State<MentorInternPage> {
     final institution = provider.filters['institution']?.toString();
 
     return Scaffold(
-      appBar: mentorTabAppBar(context, onProfile: () => widget.onNavigate(MentorNavigation.profileTab)),
+      appBar: mentorTabAppBar(context),
       body: RefreshIndicator(
         onRefresh: () => provider.fetch(),
         child: ListView(

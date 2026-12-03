@@ -6,6 +6,7 @@ import '../../../../models/sharing_session.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/m_ui.dart';
 import '../../../../shared/utils/date_formatter.dart';
+import '../../../profile/widgets/profile_avatar_button.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../micro_skill/pages/micro_skill_page.dart';
 import '../../sharing_session/pages/sharing_session_edit_page.dart';
@@ -469,21 +470,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         titleSpacing: 16,
         title: const BrandTitle(),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: GestureDetector(
-              onTap: () => widget.onNavigate?.call(5),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.heroBorder, width: 2),
-                  image: DecorationImage(image: NetworkImage(auth.avatarUrl()), fit: BoxFit.cover),
-                ),
-              ),
-            ),
-          ),
+          const ProfileAvatarButton(fallbackName: 'Peserta'),
         ],
       ),
       body: RefreshIndicator(

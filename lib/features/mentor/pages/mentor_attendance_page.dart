@@ -7,7 +7,6 @@ import '../../../shared/widgets/m_ui.dart';
 import '../providers/mentor_providers.dart';
 import '../widgets/mentor_widgets.dart';
 import 'mentor_intern_detail_page.dart';
-import 'mentor_navigation.dart';
 
 /// Rekap absensi anak bimbingan dengan filter peserta, status, dan tanggal.
 class MentorAttendancePage extends StatefulWidget {
@@ -63,7 +62,7 @@ class _MentorAttendancePageState extends State<MentorAttendancePage> {
     final absent = provider.absentToday;
 
     return Scaffold(
-      appBar: mentorTabAppBar(context, onProfile: () => widget.onNavigate(MentorNavigation.profileTab)),
+      appBar: mentorTabAppBar(context),
       body: RefreshIndicator(
         onRefresh: () => provider.fetch(),
         child: ListView(

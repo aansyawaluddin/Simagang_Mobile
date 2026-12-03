@@ -192,8 +192,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
-        titleSpacing: 16,
+        // Dibuka dari foto profil di AppBar (bukan tab lagi): ada tombol kembali.
+        titleSpacing: Navigator.canPop(context) ? 0 : 16,
         title: const BrandTitle(),
         actions: [
           IconButton(

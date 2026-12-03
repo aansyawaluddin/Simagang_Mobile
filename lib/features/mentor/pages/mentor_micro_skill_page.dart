@@ -9,7 +9,6 @@ import '../data/mentor_service.dart';
 import '../providers/mentor_providers.dart';
 import '../widgets/mentor_widgets.dart';
 import 'mentor_intern_detail_page.dart';
-import 'mentor_navigation.dart';
 
 /// Katalog mikro skill dengan jumlah pengumpulan anak bimbingan.
 class MentorMicroSkillPage extends StatefulWidget {
@@ -46,7 +45,7 @@ class _MentorMicroSkillPageState extends State<MentorMicroSkillPage> {
     final provider = context.watch<MentorMicroSkillProvider>();
 
     return Scaffold(
-      appBar: mentorTabAppBar(context, onProfile: () => widget.onNavigate(MentorNavigation.profileTab)),
+      appBar: mentorTabAppBar(context),
       body: RefreshIndicator(
         onRefresh: () => provider.fetch(),
         child: ListView(

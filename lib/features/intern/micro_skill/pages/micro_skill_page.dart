@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../profile/widgets/profile_avatar_button.dart';
 import '../../../../core/constants.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/m_ui.dart';
@@ -103,7 +104,8 @@ class _MicroSkillPageState extends State<MicroSkillPage> {
             onPressed: _fetchSkills,
             tooltip: 'Muat ulang',
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
+          const ProfileAvatarButton(fallbackName: 'Peserta'),
         ],
       ),
       body: RefreshIndicator(
