@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../navigation/main_navigation.dart';
+import '../../../shared/widgets/app_bottom_nav.dart';
 import '../../profile/pages/profile_page.dart';
 import '../widgets/mentor_widgets.dart';
 import 'mentor_attendance_page.dart';
