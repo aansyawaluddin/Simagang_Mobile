@@ -6,8 +6,9 @@ import '../attendance/pages/attendance_page.dart';
 import '../attendance/pages/history_page.dart';
 import '../logbook/pages/logbook_page.dart';
 import '../micro_skill/pages/micro_skill_page.dart';
-import '../../profile/pages/profile_page.dart';
 import '../sharing_session/pages/sharing_session_page.dart';
+import '../../workspace/pages/workspace_list_page.dart';
+import '../../workspace/widgets/ws_widgets.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -25,7 +26,7 @@ class _MainNavigationState extends State<MainNavigation> {
     const LogbookPage(),
     const MicroSkillPage(),
     const SharingSessionPage(),
-    const EditProfileScreen(),
+    const WorkspaceListPage(),
   ];
 
   @override
@@ -52,7 +53,7 @@ const List<NavItem> _items = [
   NavItem('Logbook', Icons.menu_book_outlined, Icons.menu_book_rounded, AppTone.logbook),
   NavItem('Mikro Skill', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded, AppTone.microSkill),
   NavItem('Sharing', Icons.forum_outlined, Icons.forum_rounded, AppTone.sharing),
-  NavItem('Profil', Icons.person_outline_rounded, Icons.person_rounded, AppTone.profile),
+  NavItem('Workspace', Icons.workspaces_outline, Icons.workspaces_rounded, wsTone),
 ];
 
 class PlaceholderScreen extends StatelessWidget {

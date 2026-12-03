@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/app_bottom_nav.dart';
 import '../../public_chat/widgets/public_chat_button.dart';
-import '../../profile/pages/profile_page.dart';
+import '../../workspace/pages/workspace_list_page.dart';
+import '../../workspace/widgets/ws_widgets.dart';
 import '../widgets/mentor_widgets.dart';
 import 'mentor_attendance_page.dart';
 import 'mentor_dashboard_page.dart';
@@ -18,7 +19,7 @@ class MentorNavigation extends StatefulWidget {
   static const int attendanceTab = 2;
   static const int logbookTab = 3;
   static const int microSkillTab = 4;
-  static const int profileTab = 5;
+  static const int workspaceTab = 5;
 
   @override
   State<MentorNavigation> createState() => _MentorNavigationState();
@@ -33,7 +34,7 @@ class _MentorNavigationState extends State<MentorNavigation> {
     NavItem('Absensi', Icons.event_available_outlined, Icons.event_available_rounded, MentorTone.attendance),
     NavItem('Logbook', Icons.menu_book_outlined, Icons.menu_book_rounded, MentorTone.logbook),
     NavItem('Mikro Skill', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded, MentorTone.microSkill),
-    NavItem('Profil', Icons.person_outline_rounded, Icons.person_rounded, MentorTone.profile),
+    NavItem('Workspace', Icons.workspaces_outline, Icons.workspaces_rounded, wsTone),
   ];
 
   void _go(int index) => setState(() => _selectedIndex = index);
@@ -44,7 +45,7 @@ class _MentorNavigationState extends State<MentorNavigation> {
     MentorAttendancePage(onNavigate: _go),
     MentorLogbookPage(onNavigate: _go),
     MentorMicroSkillPage(onNavigate: _go),
-    const EditProfileScreen(),
+    const WorkspaceListPage(),
   ];
 
   @override
