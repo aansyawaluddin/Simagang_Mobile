@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants.dart';
 import '../../../models/sharing_session.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../providers/sharing_session_provider.dart';
 import 'sharing_session_edit_page.dart';
 
@@ -61,132 +62,127 @@ class _SharingSessionDetailPageState extends State<SharingSessionDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final session = _session;
+    const tone = AppTone.sharing;
+    final canEdit = session.isSpeaker || session.isModerator;
+
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Detail Sharing Session'),
-      ),
-      floatingActionButton: (_session.isSpeaker || _session.isModerator)
+      appBar: AppBar(title: const Text('Detail Sharing Session')),
+      floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               onPressed: _navigateToEdit,
-              icon: const Icon(Icons.edit),
-              label: const Text('Edit'),
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              icon: const Icon(Icons.edit_rounded),
+              label: Text(session.isSpeaker ? 'Lengkapi Materi' : 'Upload Dokumentasi'),
             )
           : null,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_session.documentationPhotoUrl != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  ApiConstants.secureUrl(_session.documentationPhotoUrl!),
-                  width: double.infinity,
-                  height: 200,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: double.infinity,
-                    height: 200,
-                    color: Colors.grey[300],
-                    child: const Icon(Icons.image_not_supported, size: 50, color: Colors.grey),
-                  ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          MHero.tone(
+            tone,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    MBadge(
+                      text: '${_formatDate(session.sessionDate)} • ${session.startTime ?? '-'} WITA',
+                      icon: Icons.schedule_rounded,
+                      background: Colors.white,
+                      foreground: tone.fg,
+                    ),
+                    if (session.isSpeaker) MBadge.tone('Anda Pemateri', AppTone.blue, icon: Icons.mic_rounded),
+                    if (session.isModerator) MBadge.tone('Anda Moderator', AppTone.violet, icon: Icons.support_agent_rounded),
+                  ],
                 ),
-              ),
-            if (_session.documentationPhotoUrl != null) const SizedBox(height: 16),
-            
-            Text(
-              _session.title ?? 'Tanpa Judul',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.onSurface,
+                const SizedBox(height: 10),
+                Text(
+                  session.title ?? 'Materi Belum Diisi',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.3, color: Color(0xFF0F172A)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (session.documentationPhotoUrl != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Image.network(
+                ApiConstants.secureUrl(session.documentationPhotoUrl!),
+                width: double.infinity,
+                height: 200,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  height: 160,
+                  color: AppColors.row,
+                  child: const Icon(Icons.image_not_supported_outlined, size: 40, color: AppColors.outlineVariant),
+                ),
               ),
             ),
             const SizedBox(height: 16),
-            
-            _buildInfoRow(Icons.calendar_today, 'Tanggal', _formatDate(_session.sessionDate)),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.access_time, 'Waktu', _session.startTime ?? '-'),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.location_on, 'Lokasi', _session.location ?? '-'),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.person, 'Pemateri', _session.speakerName ?? '-'),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.person_outline, 'Moderator', _session.moderatorName ?? '-'),
-            
-            const SizedBox(height: 24),
-            const Text(
-              'Deskripsi',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _session.description ?? 'Tidak ada deskripsi',
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.outline,
-                height: 1.5,
-              ),
-            ),
-            
-            const SizedBox(height: 32),
-            if (_session.evaluationFormLink != null)
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () => _launchUrl(_session.evaluationFormLink),
-                  icon: const Icon(Icons.link),
-                  label: const Text('Isi Form Evaluasi'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ),
           ],
-        ),
+          MCard(
+            icon: Icons.info_outline_rounded,
+            tone: tone,
+            title: 'Informasi Sesi',
+            child: Column(
+              children: [
+                _buildInfoRow(Icons.calendar_today_rounded, 'Tanggal', _formatDate(session.sessionDate)),
+                _buildInfoRow(Icons.schedule_rounded, 'Waktu', '${session.startTime ?? '-'} WITA'),
+                _buildInfoRow(Icons.location_on_rounded, 'Lokasi', session.location ?? '-'),
+                _buildInfoRow(Icons.mic_rounded, 'Pemateri', session.speakerName ?? '-'),
+                _buildInfoRow(Icons.support_agent_rounded, 'Moderator', session.moderatorName ?? '-', last: true),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          MCard(
+            icon: Icons.description_outlined,
+            tone: AppTone.blue,
+            title: 'Deskripsi Materi',
+            child: Text(
+              session.description ?? 'Tidak ada deskripsi',
+              style: const TextStyle(fontSize: 13.5, color: Color(0xFF334155), height: 1.6),
+            ),
+          ),
+          if (session.evaluationFormLink != null) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => _launchUrl(session.evaluationFormLink),
+              icon: const Icon(Icons.fact_check_rounded),
+              label: const Text('Isi Form Evaluasi'),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.outline,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.onSurface,
-                ),
-              ),
-            ],
+  Widget _buildInfoRow(IconData icon, String label, String value, {bool last = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppTone.sharing.icon),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 82,
+            child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.outline)),
           ),
-        ),
-      ],
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.onSurface),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants.dart';
 import '../../../models/sharing_session.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../providers/sharing_session_provider.dart';
 
 class SharingSessionEditPage extends StatefulWidget {
@@ -79,7 +80,7 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Gagal menyimpan data: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -89,36 +90,49 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
   @override
   Widget build(BuildContext context) {
     final isSaving = context.watch<SharingSessionProvider>().isSaving;
+    final session = widget.session;
+
+    Widget? preview;
+    if (_selectedPhoto != null) {
+      preview = Image.file(_selectedPhoto!, fit: BoxFit.cover);
+    } else if (session.documentationPhotoUrl != null) {
+      preview = Image.network(
+        ApiConstants.secureUrl(session.documentationPhotoUrl!),
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) =>
+            const Center(child: Icon(Icons.broken_image_outlined, size: 36, color: AppColors.outlineVariant)),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Sharing Session'),
-      ),
-      body: isSaving
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.session.isSpeaker) ...[
-                      const Text(
-                        'Materi Sharing Session',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+      appBar: AppBar(title: const Text('Edit Sharing Session')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MPageHeader(
+                tone: AppTone.sharing,
+                icon: Icons.edit_note_rounded,
+                title: session.isSpeaker ? 'Lengkapi Materi' : 'Dokumentasi Sesi',
+                subtitle: session.title?.isNotEmpty == true ? session.title : 'Sharing Session',
+              ),
+              const SizedBox(height: 16),
+              if (session.isSpeaker) ...[
+                MCard(
+                  icon: Icons.mic_rounded,
+                  tone: AppTone.blue,
+                  title: 'Materi Sharing Session',
+                  subtitle: 'Diisi oleh pemateri',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const MFieldLabel('Judul Materi'),
                       TextFormField(
                         controller: _titleController,
-                        decoration: const InputDecoration(
-                          labelText: 'Judul Materi',
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: const InputDecoration(hintText: 'Contoh: Pengenalan Flutter'),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Judul materi tidak boleh kosong';
@@ -126,12 +140,12 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
+                      const MFieldLabel('Deskripsi Materi'),
                       TextFormField(
                         controller: _descriptionController,
                         decoration: const InputDecoration(
-                          labelText: 'Deskripsi Materi',
-                          border: OutlineInputBorder(),
+                          hintText: 'Jelaskan isi materi yang akan dibawakan...',
                           alignLabelWithHint: true,
                         ),
                         maxLines: 5,
@@ -142,81 +156,46 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 24),
                     ],
-                    
-                    if (widget.session.isModerator) ...[
-                      const Text(
-                        'Dokumentasi',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Unggah foto dokumentasi kegiatan Sharing Session.',
-                        style: TextStyle(fontSize: 14, color: AppColors.outline),
-                      ),
-                      const SizedBox(height: 16),
-                      
-                      InkWell(
-                        onTap: _pickImage,
-                        child: Container(
-                          height: 200,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AppColors.outline),
-                            borderRadius: BorderRadius.circular(12),
-                            color: Colors.grey[200],
-                          ),
-                          child: _selectedPhoto != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.file(
-                                    _selectedPhoto!,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                  ),
-                                )
-                              : widget.session.documentationPhotoUrl != null
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Image.network(
-                                        ApiConstants.secureUrl(widget.session.documentationPhotoUrl!),
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                      ),
-                                    )
-                                  : const Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.camera_alt, size: 48, color: AppColors.outline),
-                                        SizedBox(height: 8),
-                                        Text('Ketuk untuk memilih foto'),
-                                      ],
-                                    ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                    
-                    ElevatedButton(
-                      onPressed: _save,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text('Simpan Perubahan'),
-                    ),
-                  ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (session.isModerator) ...[
+                MCard(
+                  icon: Icons.photo_camera_rounded,
+                  tone: AppTone.violet,
+                  title: 'Dokumentasi',
+                  subtitle: 'Unggah foto dokumentasi kegiatan Sharing Session.',
+                  child: MUploadBox(
+                    onTap: _pickImage,
+                    preview: preview,
+                    height: 200,
+                    icon: Icons.photo_camera_outlined,
+                    title: 'Ketuk untuk memilih foto',
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: isSaving ? null : _save,
+                  icon: isSaving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                        )
+                      : const Icon(Icons.save_rounded),
+                  label: Text(isSaving ? 'Menyimpan...' : 'Simpan Perubahan'),
                 ),
               ),
-            ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

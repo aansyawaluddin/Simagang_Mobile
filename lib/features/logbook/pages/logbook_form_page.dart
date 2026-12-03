@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/logbook_provider.dart';
 
@@ -125,175 +126,94 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final isSaving = context.watch<LogbookProvider>().isSaving;
     final token = context.watch<AuthProvider>().token;
+    final isEdit = widget.initialData != null;
+
+    Widget? preview;
+    if (_photo != null) {
+      preview = Image.file(File(_photo!.path), fit: BoxFit.cover);
+    } else if (widget.initialData?['photo_url'] != null && token != null) {
+      preview = Image.network(
+        ApiConstants.secureUrl(widget.initialData!['photo_url']),
+        fit: BoxFit.cover,
+        headers: {'Authorization': 'Bearer $token'},
+        errorBuilder: (context, error, stackTrace) =>
+            const Center(child: Icon(Icons.broken_image_outlined, size: 36, color: AppColors.outlineVariant)),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.initialData != null ? 'Edit Logbook' : 'Isi Logbook'),
-        backgroundColor: AppColors.surfaceContainerLowest,
-        scrolledUnderElevation: 0,
-      ),
+      appBar: AppBar(title: Text(isEdit ? 'Edit Logbook' : 'Isi Logbook')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         child: Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Date Picker Field
-              Text(
-                'Tanggal Aktivitas',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+              MPageHeader(
+                tone: AppTone.logbook,
+                icon: isEdit ? Icons.edit_note_rounded : Icons.note_add_rounded,
+                title: isEdit ? 'Edit Catatan' : 'Catatan Baru',
+                subtitle: 'Ceritakan kegiatan magang Anda secara singkat dan jelas.',
               ),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () => _selectDate(context),
-                borderRadius: BorderRadius.circular(AppRadius.input),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                    border: Border.all(color: AppColors.surfaceContainerHigh),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.calendar_today,
-                        color: AppColors.primary,
+              const SizedBox(height: 16),
+              MCard(
+                icon: Icons.assignment_rounded,
+                tone: AppTone.logbook,
+                title: 'Detail Kegiatan',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const MFieldLabel('Tanggal Aktivitas'),
+                    MPickerBox(
+                      icon: Icons.calendar_today_rounded,
+                      text: DateFormat('EEEE, dd MMMM yyyy', 'id').format(_selectedDate),
+                      onTap: () => _selectDate(context),
+                    ),
+                    const SizedBox(height: 18),
+                    const MFieldLabel('Deskripsi Aktivitas', hint: 'Minimal 10 karakter.'),
+                    TextFormField(
+                      controller: _activityController,
+                      maxLines: 7,
+                      decoration: const InputDecoration(
+                        hintText: 'Ceritakan apa yang Anda kerjakan hari ini...',
+                        alignLabelWithHint: true,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          DateFormat('dd MMMM yyyy').format(_selectedDate),
-                          style: textTheme.bodyLarge,
-                        ),
-                      ),
-                      const Icon(
-                        Icons.arrow_drop_down,
-                        color: AppColors.outline,
-                      ),
-                    ],
-                  ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Aktivitas tidak boleh kosong';
+                        }
+                        if (value.trim().length < 10) {
+                          return 'Ceritakan lebih detail (minimal 10 karakter)';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    const MFieldLabel('Bukti Kegiatan', optional: true),
+                    MUploadBox(
+                      onTap: _pickImage,
+                      preview: preview,
+                      title: 'Upload Gambar Kegiatan',
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
-
-              // Activity Field
-              Text(
-                'Deskripsi Aktivitas',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _activityController,
-                maxLines: 8,
-                decoration: const InputDecoration(
-                  hintText: 'Ceritakan apa yang Anda kerjakan hari ini...',
-                  alignLabelWithHint: true,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Aktivitas tidak boleh kosong';
-                  }
-                  if (value.trim().length < 10) {
-                    return 'Ceritakan lebih detail (minimal 10 karakter)';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Photo Field
-              Text(
-                'Bukti Kegiatan (Opsional)',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: _pickImage,
-                borderRadius: BorderRadius.circular(AppRadius.input),
-                child: Container(
-                  width: double.infinity,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                    border: Border.all(color: AppColors.surfaceContainerHigh),
-                    image: _photo != null
-                        ? DecorationImage(
-                            image: FileImage(File(_photo!.path)),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
-                  ),
-                  child: _photo == null
-                      ? (widget.initialData?['photo_url'] != null && token != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadius.input),
-                              child: Image.network(
-                                ApiConstants.secureUrl(widget.initialData!['photo_url']),
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                height: double.infinity,
-                                headers: {'Authorization': 'Bearer $token'},
-                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, size: 40, color: AppColors.outline),
-                              ),
-                            )
-                          : const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.image,
-                                  color: AppColors.primary,
-                                  size: 40,
-                                ),
-                                SizedBox(height: 8),
-                                Text('Upload Gambar Kegiatan'),
-                              ],
-                            ))
-                      : null,
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // Save Button
+              const SizedBox(height: 20),
               SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
+                height: 52,
+                child: ElevatedButton.icon(
                   onPressed: isSaving ? null : _saveLogbook,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: isSaving
+                  icon: isSaving
                       ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 3,
-                          ),
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                         )
-                      : const Text(
-                          'Simpan Logbook',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      : const Icon(Icons.save_rounded),
+                  label: Text(isSaving ? 'Menyimpan...' : 'Simpan Logbook'),
                 ),
               ),
             ],

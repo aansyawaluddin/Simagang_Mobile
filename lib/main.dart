@@ -20,6 +20,7 @@ import 'features/navigation/main_navigation.dart';
 import 'features/sharing_session/providers/sharing_session_provider.dart';
 import 'shared/providers/user_scoped_provider.dart';
 import 'shared/theme/app_theme.dart';
+import 'shared/widgets/m_ui.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -87,7 +88,17 @@ class MyApp extends StatelessWidget {
           builder: (context, auth, _) {
             if (auth.isLoading && !auth.isAuthenticated) {
               return const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
+                backgroundColor: AppColors.hero,
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BrandTitle(logoSize: 90),
+                      SizedBox(height: 28),
+                      SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                    ],
+                  ),
+                ),
               );
             }
             return auth.isAuthenticated

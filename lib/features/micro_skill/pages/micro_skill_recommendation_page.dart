@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../providers/micro_skill_provider.dart';
 
 class MicroSkillRecommendationPage extends StatelessWidget {
@@ -16,33 +17,51 @@ class MicroSkillRecommendationPage extends StatelessWidget {
     }
   }
 
+  Future<void> _openLink(BuildContext context, dynamic link) async {
+    if (link != null && link.toString().isNotEmpty) {
+      final uri = Uri.parse(link.toString());
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak dapat membuka link tersebut')),
+        );
+      }
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link tidak tersedia')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final recommendations = context.watch<MicroSkillProvider>().allRecommendations;
+    final provider = context.watch<MicroSkillProvider>();
+    final recommendations = provider.allRecommendations;
+    final done = recommendations.where((r) => provider.isRecommendationDone(r['judul_micro'] ?? 'Tugas Mikro Skill')).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Semua Rekomendasi'),
-        backgroundColor: AppColors.surfaceContainerLowest,
-      ),
-      body: recommendations.isEmpty
-          ? Center(
-              child: Text(
-                'Belum ada rekomendasi tugas',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.outline),
-              ),
+      appBar: AppBar(title: const Text('Semua Rekomendasi')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          MPageHeader(
+            tone: AppTone.amber,
+            icon: Icons.lightbulb_rounded,
+            title: 'Rekomendasi Materi',
+            subtitle: 'Tandai materi yang sudah Anda kerjakan.',
+            trailing: recommendations.isEmpty ? null : MBadge.tone('$done/${recommendations.length} selesai', AppTone.amber),
+          ),
+          const SizedBox(height: 16),
+          if (recommendations.isEmpty)
+            const MCard(
+              child: MEmpty(icon: Icons.lightbulb_outline_rounded, title: 'Belum ada rekomendasi tugas'),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: recommendations.length,
-              itemBuilder: (context, index) {
-                final rec = recommendations[index];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: _buildRecommendationCard(context, rec),
-                );
-              },
-            ),
+          else
+            for (var i = 0; i < recommendations.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              _buildRecommendationCard(context, recommendations[i]),
+            ],
+        ],
+      ),
     );
   }
 
@@ -50,21 +69,15 @@ class MicroSkillRecommendationPage extends StatelessWidget {
     final title = item['judul_micro'] ?? 'Tugas Mikro Skill';
     final desc = item['deskripsi'] ?? 'Rekomendasi untuk dikerjakan';
     final isDone = context.watch<MicroSkillProvider>().isRecommendationDone(title);
+    final tone = isDone ? AppTone.green : AppTone.orange;
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.surfaceContainerHigh),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: isDone ? AppTone.green.line : AppColors.cardBorder),
+        boxShadow: AppShadow.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,69 +85,51 @@ class MicroSkillRecommendationPage extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              MIconChip(icon: isDone ? Icons.task_alt_rounded : Icons.school_rounded, tone: tone, size: 38),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ),
-              InkWell(
-                onTap: () => _toggleRecommendation(context, title),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: isDone ? Colors.green : AppColors.outline.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.check, size: 20, color: isDone ? Colors.white : AppColors.outline),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: AppColors.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(desc, style: const TextStyle(fontSize: 12.5, color: AppColors.outline, height: 1.45)),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            desc,
-            style: const TextStyle(fontSize: 14, color: AppColors.outline),
-          ),
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                final link = item['link_micro'];
-                if (link != null && link.toString().isNotEmpty) {
-                  final uri = Uri.parse(link.toString());
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  } else {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Tidak dapat membuka link tersebut')),
-                      );
-                    }
-                  }
-                } else {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Link tidak tersedia')),
-                    );
-                  }
-                }
-              },
-              icon: const Icon(Icons.open_in_new, size: 16),
-              label: const Text('Buka Web'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                minimumSize: Size.zero,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _toggleRecommendation(context, title),
+                  icon: Icon(isDone ? Icons.undo_rounded : Icons.check_rounded, size: 16),
+                  label: Text(isDone ? 'Batalkan' : 'Tandai Selesai'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isDone ? AppColors.outline : AppColors.secondary,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _openLink(context, item['link_micro']),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: const Text('Buka Materi'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

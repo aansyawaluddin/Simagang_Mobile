@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/micro_skill_provider.dart';
 import 'micro_skill_detail_page.dart';
@@ -16,6 +17,8 @@ class MicroSkillPage extends StatefulWidget {
 }
 
 class _MicroSkillPageState extends State<MicroSkillPage> {
+  static const _tone = AppTone.microSkill;
+
   /// State tampilan saja (buka/tutup panel rekomendasi).
   bool _showRecommendations = true;
 
@@ -88,257 +91,216 @@ class _MicroSkillPageState extends State<MicroSkillPage> {
     final skills = provider.skills;
     final recommendations = provider.recommendations;
     final paginatedSkills = provider.paginatedSkills;
-    final lastPage = provider.lastPage;
+    final approved = skills.where((e) => e['status'] == 'approved').length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mikro Skill'),
-        backgroundColor: AppColors.surfaceContainerLowest,
+        titleSpacing: Navigator.canPop(context) ? 0 : 16,
+        title: const BrandTitle(),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _fetchSkills),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: AppColors.outline),
+            onPressed: _fetchSkills,
+            tooltip: 'Muat ulang',
+          ),
+          const SizedBox(width: 8),
         ],
       ),
-      body: provider.isLoading || !provider.hasLoaded
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _fetchSkills,
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (recommendations.isNotEmpty) ...[
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setState(() =>
-                                        _showRecommendations =
-                                            !_showRecommendations),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            'Rekomendasi Tugas',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium
-                                                ?.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.bold),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          _showRecommendations
-                                              ? Icons.keyboard_arrow_up_rounded
-                                              : Icons
-                                                  .keyboard_arrow_down_rounded,
-                                          color: AppColors.primary,
-                                          size: 20,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    InkWell(
-                                      onTap: () => setState(() =>
-                                          _showRecommendations =
-                                              !_showRecommendations),
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 4),
-                                        child: Text(
-                                          _showRecommendations
-                                              ? 'Sembunyikan'
-                                              : 'Tampilkan',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (_showRecommendations) ...[
-                                      const SizedBox(width: 6),
-                                      InkWell(
-                                        // Tanda selesai di halaman itu langsung
-                                        // tersimpan di MicroSkillProvider.
-                                        onTap: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (context) =>
-                                                  const MicroSkillRecommendationPage(),
-                                            ),
-                                          );
-                                        },
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: const Padding(
-                                          padding: EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 4),
-                                          child: Text(
-                                            'Lihat Semua',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                            if (_showRecommendations) ...[
-                              const SizedBox(height: 12),
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: IntrinsicHeight(
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: recommendations
-                                        .map((rec) => Padding(
-                                              padding: const EdgeInsets.only(
-                                                  right: 12.0),
-                                              child:
-                                                  _buildRecommendationCard(rec),
-                                            ))
-                                        .toList(),
-                                  ),
+      body: RefreshIndicator(
+        onRefresh: _fetchSkills,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            MPageHeader(
+              tone: _tone,
+              icon: Icons.workspace_premium_rounded,
+              title: 'Mikro Skill',
+              subtitle: 'Kerjakan materi rekomendasi lalu kumpulkan bukti tugasnya.',
+              bottom: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      border: Border.all(color: _tone.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'TUGAS DINILAI',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.9,
+                                  color: _tone.fg,
                                 ),
                               ),
-                            ],
-                            const SizedBox(height: 24),
+                            ),
+                            Text.rich(
+                              TextSpan(children: [
+                                TextSpan(text: '$approved'),
+                                TextSpan(
+                                  text: '/${skills.length}',
+                                  style: const TextStyle(fontSize: 13, color: AppColors.outline),
+                                ),
+                              ]),
+                              style: monoStyle(fontSize: 18),
+                            ),
                           ],
-                          Text(
-                            'Tugas Saya',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 12),
-                          if (skills.isEmpty)
-                            _buildEmptyState()
-                          else
-                            ...paginatedSkills.map((skill) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _buildSkillCard(skill),
-                                )),
-                        ],
+                        ),
+                        const SizedBox(height: 8),
+                        MProgressBar(
+                          value: skills.isEmpty ? 0 : approved / skills.length,
+                          color: _tone.icon,
+                          trackColor: AppColors.track,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isActive) ...[
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      // Daftar dimuat ulang oleh MicroSkillProvider setelah simpan.
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => MicroSkillDetailPage(availableTitles: provider.availableTitles),
+                        ),
                       ),
+                      icon: const Icon(Icons.upload_rounded),
+                      label: const Text('Kumpul Tugas'),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEA580C)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (provider.isLoading || !provider.hasLoaded)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              if (recommendations.isNotEmpty) ...[
+                _buildRecommendationSection(recommendations),
+                const SizedBox(height: 16),
+              ],
+              MCard(
+                icon: Icons.task_alt_rounded,
+                tone: _tone,
+                title: 'Tugas Saya',
+                subtitle: '${skills.length} tugas dikumpulkan',
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (skills.isEmpty)
+                      const MEmpty(
+                        icon: Icons.workspace_premium_outlined,
+                        title: 'Belum ada tugas Mikro Skill',
+                        subtitle: 'Materi/tugas yang sudah dikerjakan akan tampil di sini.',
+                      )
+                    else ...[
+                      for (var i = 0; i < paginatedSkills.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        _buildSkillCard(paginatedSkills[i]),
+                      ],
+                      const SizedBox(height: 14),
+                      MPagination(
+                        currentPage: provider.currentPage,
+                        lastPage: provider.lastPage,
+                        onPageChanged: provider.goToPage,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecommendationSection(List<dynamic> recommendations) {
+    return MCard(
+      icon: Icons.lightbulb_rounded,
+      tone: AppTone.amber,
+      title: 'Rekomendasi Tugas',
+      subtitle: '${recommendations.length} materi belum dikerjakan',
+      trailing: IconButton(
+        visualDensity: VisualDensity.compact,
+        tooltip: _showRecommendations ? 'Sembunyikan' : 'Tampilkan',
+        onPressed: () => setState(() => _showRecommendations = !_showRecommendations),
+        icon: Icon(
+          _showRecommendations ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+          color: AppColors.outline,
+        ),
+      ),
+      padding: _showRecommendations ? const EdgeInsets.fromLTRB(0, 12, 0, 14) : const EdgeInsets.only(bottom: 14),
+      child: !_showRecommendations
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final rec in recommendations)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: _buildRecommendationCard(rec),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: TextButton.icon(
+                      // Tanda selesai di halaman itu langsung tersimpan di MicroSkillProvider.
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const MicroSkillRecommendationPage()),
+                      ),
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                      label: const Text('Lihat Semua'),
                     ),
                   ),
                 ),
               ],
             ),
-      bottomNavigationBar: (skills.isNotEmpty || isActive)
-          ? Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLowest,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, -2),
-                  ),
-                ],
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.outlineVariant.withOpacity(0.4),
-                  ),
-                ),
-              ),
-              child: SafeArea(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (skills.isNotEmpty) ...[
-                      _buildPaginationRow(lastPage),
-                      if (isActive) const SizedBox(height: 12),
-                    ],
-                    if (isActive)
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          // Daftar dimuat ulang oleh MicroSkillProvider setelah simpan.
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => MicroSkillDetailPage(
-                                    availableTitles: provider.availableTitles),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text(
-                            'Kumpul Tugas',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.card),
-                            ),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            )
-          : null,
     );
   }
 
-  Widget _buildEmptyState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.psychology, size: 80, color: AppColors.outlineVariant),
-          const SizedBox(height: 16),
-          Text(
-            'Belum ada tugas Mikro Skill',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppColors.outline),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Materi/Tugas yang sudah dikerjakan akan tampil di sini',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.outlineVariant),
-          ),
-        ],
-      ),
-    );
+  Future<void> _openLink(dynamic link) async {
+    if (link != null && link.toString().isNotEmpty) {
+      final uri = Uri.parse(link.toString());
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak dapat membuka link tersebut')),
+        );
+      }
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link tidak tersedia')));
+    }
   }
 
   Widget _buildRecommendationCard(Map<String, dynamic> item) {
@@ -346,20 +308,12 @@ class _MicroSkillPageState extends State<MicroSkillPage> {
     final desc = item['deskripsi'] ?? 'Rekomendasi untuk dikerjakan';
 
     return Container(
-      width: 260,
-      margin: const EdgeInsets.only(bottom: 4), // Small bottom margin for shadow
-      padding: const EdgeInsets.all(16),
+      width: 240,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.surfaceContainerHigh),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
+        color: AppColors.row,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.rowBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,72 +321,52 @@ class _MicroSkillPageState extends State<MicroSkillPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppColors.onSurface,
+              MIconChip(icon: Icons.school_rounded, tone: _tone, size: 34),
+              const Spacer(),
+              Tooltip(
+                message: 'Tandai selesai',
+                child: InkWell(
+                  onTap: () => _hideRecommendation(title),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.cardBorder),
+                    ),
+                    child: const Icon(Icons.check_rounded, size: 16, color: AppColors.secondary),
                   ),
-                ),
-              ),
-              InkWell(
-                onTap: () => _hideRecommendation(title),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: AppColors.outline.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.check, size: 20, color: AppColors.outline),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.onSurface),
+          ),
+          const SizedBox(height: 4),
           Text(
             desc,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, color: AppColors.outline),
+            style: const TextStyle(fontSize: 12, color: AppColors.outline, height: 1.4),
           ),
           const SizedBox(height: 12),
           const Spacer(),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                final link = item['link_micro'];
-                if (link != null && link.toString().isNotEmpty) {
-                  final uri = Uri.parse(link.toString());
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  } else {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Tidak dapat membuka link tersebut')),
-                      );
-                    }
-                  }
-                } else {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Link tidak tersedia')),
-                    );
-                  }
-                }
-              },
-              icon: const Icon(Icons.open_in_new, size: 16),
-              label: const Text('Buka Web'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                minimumSize: Size.zero,
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _openLink(item['link_micro']),
+              icon: const Icon(Icons.open_in_new_rounded, size: 15),
+              label: const Text('Buka Materi'),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -442,307 +376,133 @@ class _MicroSkillPageState extends State<MicroSkillPage> {
   }
 
   Widget _buildSkillCard(Map<String, dynamic> item) {
-    final token = context.watch<AuthProvider>().token;
+    final auth = context.watch<AuthProvider>();
+    final token = auth.token;
     final title = item['title'] ?? 'Tugas Mikro Skill';
     final status = item['status'] ?? 'pending';
     final id = item['id'] as int;
-    final photoUrl =
-        item['photo_url'] ?? item['bukti_tugas'] ?? item['file_url'];
+    final photoUrl = item['photo_url'] ?? item['bukti_tugas'] ?? item['file_url'];
 
-    Color statusColor;
-    String statusText;
-    IconData statusIcon;
-
+    final MBadge badge;
     switch (status) {
       case 'approved':
-        statusColor = AppColors.secondary;
-        statusText = 'Selesai & Dinilai';
-        statusIcon = Icons.check_circle;
+        badge = MBadge.tone('Selesai & Dinilai', AppTone.green, icon: Icons.check_circle_rounded);
         break;
       case 'rejected':
-        statusColor = AppColors.error;
-        statusText = 'Perlu Perbaikan';
-        statusIcon = Icons.error;
+        badge = MBadge.tone('Perlu Perbaikan', AppTone.rose, icon: Icons.error_rounded);
         break;
       default:
-        statusColor = AppColors.outline;
-        statusText = 'Menunggu Penilaian';
-        statusIcon = Icons.hourglass_empty;
+        badge = MBadge.tone('Menunggu Penilaian', AppTone.amber, icon: Icons.hourglass_top_rounded);
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.surfaceContainerHigh),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
+        color: AppColors.row,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.rowBorder),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ),
-              if (context.watch<AuthProvider>().isInternActive)
-                PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                icon: const Icon(Icons.more_vert, size: 20, color: AppColors.outline),
-                onSelected: (value) async {
-                  if (value == 'edit') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => MicroSkillDetailPage(
-                          existingSubmission: item,
-                          availableTitles:
-                              context.read<MicroSkillProvider>().availableTitles,
-                        ),
-                      ),
-                    );
-                  } else if (value == 'delete') {
-                    _deleteSkill(id);
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit, size: 18),
-                        SizedBox(width: 8),
-                        Text('Edit'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete, size: 18, color: AppColors.error),
-                        SizedBox(width: 8),
-                        Text('Hapus', style: TextStyle(color: AppColors.error)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          if (status != 'approved')
-            Container(
-              margin: const EdgeInsets.only(top: 4, bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(statusIcon, size: 12, color: statusColor),
-                  const SizedBox(width: 4),
-                  Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: statusColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (photoUrl != null && token != null) ...[
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              child: Image.network(
-                ApiConstants.secureUrl(photoUrl.toString()),
-                width: double.infinity,
-                height: 180,
-                fit: BoxFit.cover,
-                headers: {'Authorization': 'Bearer $token'},
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: double.infinity,
-                  height: 130,
-                  color: AppColors.surfaceContainerLow,
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.broken_image,
-                          size: 36, color: AppColors.outline),
-                      SizedBox(height: 4),
                       Text(
-                        'Gambar bukti tugas tidak dapat dimuat',
-                        style:
-                            TextStyle(fontSize: 12, color: AppColors.outline),
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.onSurface),
                       ),
+                      const SizedBox(height: 6),
+                      badge,
                     ],
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (item['description'] != null) ...[
-            Text(
-              item['description'],
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, color: AppColors.outline),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaginationRow(int lastPage) {
-    final provider = context.read<MicroSkillProvider>();
-    final currentPage = provider.currentPage;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Text(
-            'Halaman $currentPage / $lastPage',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.outline,
-              fontWeight: FontWeight.w600,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildPageArrow(Icons.chevron_left_rounded, currentPage > 1, () {
-              if (currentPage > 1) {
-                provider.goToPage(currentPage - 1);
-              }
-            }),
-            const SizedBox(width: 4),
-            Builder(
-              builder: (context) {
-                List<Widget> buttons = [];
-                final pagesToShow = <int>{1, currentPage, lastPage}.toList()..sort();
-                for (int i = 0; i < pagesToShow.length; i++) {
-                  final pageNum = pagesToShow[i];
-                  if (i > 0 && pageNum - pagesToShow[i - 1] > 1) {
-                    buttons.add(
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
-                        child: Text(
-                          '..',
-                          style: TextStyle(
-                            color: AppColors.outline,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                if (auth.isInternActive)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert_rounded, size: 20, color: AppColors.outline),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => MicroSkillDetailPage(
+                              existingSubmission: item,
+                              availableTitles: context.read<MicroSkillProvider>().availableTitles,
+                            ),
                           ),
+                        );
+                      } else if (value == 'delete') {
+                        _deleteSkill(id);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_rounded, size: 18, color: AppColors.primary),
+                            SizedBox(width: 10),
+                            Text('Edit'),
+                          ],
                         ),
                       ),
-                    );
-                  }
-                  buttons.add(
-                    GestureDetector(
-                      onTap: () {
-                        if (currentPage != pageNum) {
-                          provider.goToPage(pageNum);
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: _buildPageNumButton('$pageNum', currentPage == pageNum),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_rounded, size: 18, color: AppColors.error),
+                            SizedBox(width: 10),
+                            Text('Hapus', style: TextStyle(color: AppColors.error)),
+                          ],
+                        ),
                       ),
+                    ],
+                  )
+                else
+                  const SizedBox(width: 10),
+              ],
+            ),
+          ),
+          if (photoUrl != null && token != null)
+            Image.network(
+              ApiConstants.secureUrl(photoUrl.toString()),
+              height: 170,
+              fit: BoxFit.cover,
+              headers: {'Authorization': 'Bearer $token'},
+              errorBuilder: (context, error, stackTrace) => Container(
+                height: 110,
+                color: AppColors.surfaceContainer,
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.broken_image_outlined, size: 32, color: AppColors.outlineVariant),
+                    SizedBox(height: 4),
+                    Text(
+                      'Gambar bukti tugas tidak dapat dimuat',
+                      style: TextStyle(fontSize: 12, color: AppColors.outline),
                     ),
-                  );
-                }
-                return Row(mainAxisSize: MainAxisSize.min, children: buttons);
-              },
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(width: 4),
-            _buildPageArrow(Icons.chevron_right_rounded, currentPage < lastPage, () {
-              if (currentPage < lastPage) {
-                provider.goToPage(currentPage + 1);
-              }
-            }),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPageNumButton(String num, bool isActive) {
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: isActive ? AppColors.primary : Colors.transparent,
-        border: isActive
-            ? null
-            : Border.all(color: AppColors.outlineVariant.withOpacity(0.6)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        num,
-        style: TextStyle(
-          color: isActive ? Colors.white : AppColors.onSurface,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPageArrow(IconData icon, bool isEnabled, VoidCallback onTap) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isEnabled ? onTap : null,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: isEnabled
-                ? Colors.transparent
-                : AppColors.surfaceContainerLow.withOpacity(0.5),
-            border: Border.all(
-              color: isEnabled
-                  ? AppColors.outlineVariant
-                  : AppColors.outlineVariant.withOpacity(0.4),
+          if (item['description'] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Text(
+                item['description'],
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: AppColors.outline, height: 1.45),
+              ),
             ),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: isEnabled
-                ? AppColors.onSurface
-                : AppColors.outline.withOpacity(0.4),
-          ),
-        ),
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/micro_skill_service.dart';
 import '../providers/micro_skill_provider.dart';
@@ -115,222 +116,207 @@ class _MicroSkillDetailPageState extends State<MicroSkillDetailPage> {
     }
   }
 
+  Widget _titleModeChip(String label, bool selected, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: selected
+                ? const [BoxShadow(color: Color(0x140F172A), blurRadius: 6, offset: Offset(0, 2))]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? AppColors.primary : AppColors.outline,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final isSaving = context.watch<MicroSkillProvider>().isSaving;
+    final isEdit = widget.existingSubmission != null;
+    final hasTitles = widget.availableTitles != null && widget.availableTitles!.isNotEmpty;
+    const tone = AppTone.microSkill;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Upload Tugas Mikro Skill'),
-        backgroundColor: AppColors.surfaceContainerLowest,
-        scrolledUnderElevation: 0,
-      ),
+      appBar: AppBar(title: Text(isEdit ? 'Edit Tugas Mikro Skill' : 'Upload Tugas Mikro Skill')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         child: Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Judul Tugas / Materi',
-                style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              MPageHeader(
+                tone: tone,
+                icon: Icons.upload_file_rounded,
+                title: isEdit ? 'Perbarui Tugas' : 'Kumpulkan Tugas',
+                subtitle: 'Unggah bukti pengerjaan materi mikro skill Anda.',
               ),
-              const SizedBox(height: 8),
-              if (widget.availableTitles != null && widget.availableTitles!.isNotEmpty) ...[
-                Row(
+              const SizedBox(height: 16),
+              MCard(
+                icon: Icons.assignment_rounded,
+                tone: tone,
+                title: 'Detail Tugas',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ChoiceChip(
-                      label: const Text('Pilih Judul'),
-                      selected: !_isCustomTitle,
-                      onSelected: (val) {
-                        if (val) {
-                          setState(() {
-                            _isCustomTitle = false;
-                            _titleController.text = _selectedDropdownTitle ?? '';
-                          });
-                        }
-                      },
-                      selectedColor: AppColors.primary,
-                      showCheckmark: false,
-                      labelStyle: TextStyle(
-                        color: !_isCustomTitle ? Colors.white : AppColors.onSurface,
-                        fontWeight: FontWeight.bold,
+                    const MFieldLabel('Judul Tugas / Materi'),
+                    if (hasTitles) ...[
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            _titleModeChip('Pilih Judul', !_isCustomTitle, () {
+                              setState(() {
+                                _isCustomTitle = false;
+                                _titleController.text = _selectedDropdownTitle ?? '';
+                              });
+                            }),
+                            _titleModeChip('Tulis Sendiri', _isCustomTitle, () {
+                              setState(() {
+                                _isCustomTitle = true;
+                                _titleController.clear();
+                              });
+                            }),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('Tulis Sendiri'),
-                      selected: _isCustomTitle,
-                      onSelected: (val) {
-                        if (val) {
-                          setState(() {
-                            _isCustomTitle = true;
-                            _titleController.clear();
-                          });
-                        }
-                      },
-                      selectedColor: AppColors.primary,
-                      showCheckmark: false,
-                      labelStyle: TextStyle(
-                        color: _isCustomTitle ? Colors.white : AppColors.onSurface,
-                        fontWeight: FontWeight.bold,
+                      const SizedBox(height: 10),
+                      if (!_isCustomTitle)
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedDropdownTitle,
+                          hint: const Text('Pilih Judul Tugas'),
+                          borderRadius: BorderRadius.circular(12),
+                          items: widget.availableTitles!.toSet().map((title) {
+                            return DropdownMenuItem(
+                              value: title,
+                              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedDropdownTitle = val;
+                              _titleController.text = val ?? '';
+                            });
+                          },
+                          validator: (value) => value == null ? 'Silakan pilih judul' : null,
+                          isExpanded: true,
+                        ),
+                    ],
+                    if (!hasTitles || _isCustomTitle)
+                      TextFormField(
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          hintText: _isCustomTitle ? 'Ketik judul kustom di sini...' : 'Contoh: Modul 1 - UI/UX Design',
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Judul tidak boleh kosong';
+                          }
+                          return null;
+                        },
                       ),
+                    const SizedBox(height: 18),
+                    const MFieldLabel('Catatan Tambahan'),
+                    TextFormField(
+                      controller: _descController,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        hintText: 'Tambahkan keterangan atau link...',
+                        alignLabelWithHint: true,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Catatan tidak boleh kosong';
+                        }
+                        return null;
+                      },
                     ),
+                    const SizedBox(height: 18),
+                    MFieldLabel(
+                      'File Bukti Pengerjaan',
+                      hint: isEdit ? 'Kosongkan bila tidak ingin mengganti file.' : 'Format didukung: JPG, PNG, PDF',
+                    ),
+                    _selectedFile == null
+                        ? MUploadBox(
+                            onTap: _pickFile,
+                            height: 140,
+                            icon: Icons.upload_file_rounded,
+                            title: 'Ketuk untuk memilih file',
+                            subtitle: 'JPG, PNG, atau PDF',
+                          )
+                        : Material(
+                            color: AppTone.green.bg,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                              side: BorderSide(color: AppTone.green.line),
+                            ),
+                            child: InkWell(
+                              onTap: _pickFile,
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Row(
+                                  children: [
+                                    const MIconChip(icon: Icons.description_rounded, tone: AppTone.green, size: 40, filled: true),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _selectedFile!.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.onSurface),
+                                          ),
+                                          Text(
+                                            'File terpilih • ketuk untuk mengganti',
+                                            style: TextStyle(fontSize: 11.5, color: AppTone.green.fg),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(Icons.check_circle_rounded, color: AppTone.green.icon),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                if (!_isCustomTitle)
-                  DropdownButtonFormField<String>(
-                    value: _selectedDropdownTitle,
-                    hint: const Text('Pilih Judul Tugas'),
-                    decoration: const InputDecoration(
-                      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    ),
-                    items: widget.availableTitles!.toSet().map((title) {
-                      return DropdownMenuItem(
-                        value: title,
-                        child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      setState(() {
-                        _selectedDropdownTitle = val;
-                        _titleController.text = val ?? '';
-                      });
-                    },
-                    validator: (value) {
-                      if (value == null) {
-                        return 'Silakan pilih judul';
-                      }
-                      return null;
-                    },
-                    isExpanded: true,
-                  ),
-              ],
-              if ((widget.availableTitles == null || widget.availableTitles!.isEmpty) || _isCustomTitle)
-                TextFormField(
-                  controller: _titleController,
-                  decoration: InputDecoration(
-                    hintText: _isCustomTitle ? 'Ketik judul kustom di sini...' : 'Contoh: Modul 1 - UI/UX Design',
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Judul tidak boleh kosong';
-                    }
-                    return null;
-                  },
-                ),
-              const SizedBox(height: 24),
-
-              Text(
-                'Catatan Tambahan',
-                style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _descController,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Tambahkan keterangan atau link (opsional)...',
-                  alignLabelWithHint: true,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Catatan tidak boleh kosong';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              Text(
-                'File Bukti Pengerjaan',
-                style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: _pickFile,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: _selectedFile == null 
-                        ? AppColors.surfaceContainerLow 
-                        : AppColors.secondary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(
-                      color: _selectedFile == null 
-                          ? AppColors.outlineVariant 
-                          : AppColors.secondary,
-                      style: BorderStyle.solid,
-                      width: 2,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        _selectedFile == null ? Icons.upload_file : Icons.check_circle,
-                        size: 48,
-                        color: _selectedFile == null ? AppColors.outline : AppColors.secondary,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _selectedFile == null 
-                            ? 'Ketuk untuk memilih file' 
-                            : 'File Terpilih:',
-                        style: TextStyle(
-                          color: _selectedFile == null ? AppColors.outline : AppColors.secondary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (_selectedFile != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          _selectedFile!.name,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.onSurface),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Format didukung: JPG, PNG, PDF',
-                          style: TextStyle(fontSize: 12, color: AppColors.outline),
-                        ),
-                      ]
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 48),
-
+              const SizedBox(height: 20),
               SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
+                height: 52,
+                child: ElevatedButton.icon(
                   onPressed: isSaving ? null : _submitTask,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: isSaving
+                  icon: isSaving
                       ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 3,
-                          ),
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                         )
-                      : const Text(
-                          'Submit Tugas',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      : const Icon(Icons.send_rounded),
+                  label: Text(isSaving ? 'Mengirim...' : 'Submit Tugas'),
                 ),
               ),
             ],

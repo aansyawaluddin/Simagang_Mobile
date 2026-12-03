@@ -33,22 +33,65 @@ class _MainNavigationState extends State<MainNavigation> {
         index: _selectedIndex,
         children: _screens,
       ),
-      bottomNavigationBar: Container(
-        height: 80 + MediaQuery.of(context).padding.bottom,
-        decoration: const BoxDecoration(
-          color: AppColors.surfaceContainerLowest,
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x0D000000), // rgba(0,0,0,0.05)
-              blurRadius: 20,
-              offset: Offset(0, -4),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: _NavBarContent(
-            selectedIndex: _selectedIndex,
-            onTap: (index) => setState(() => _selectedIndex = index),
+      bottomNavigationBar: _BottomNav(
+        selectedIndex: _selectedIndex,
+        onTap: (index) => setState(() => _selectedIndex = index),
+      ),
+    );
+  }
+}
+
+class _NavItem {
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final AppTone tone;
+
+  const _NavItem(this.label, this.icon, this.selectedIcon, this.tone);
+}
+
+/// Navigasi bawah bergaya menu sidebar web: tiap menu punya warna sendiri,
+/// menu aktif berupa pil lembut dengan chip ikon terisi.
+class _BottomNav extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onTap;
+
+  const _BottomNav({required this.selectedIndex, required this.onTap});
+
+  static const List<_NavItem> items = [
+    _NavItem('Dashboard', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, AppTone.dashboard),
+    _NavItem('Absensi', Icons.event_available_outlined, Icons.event_available_rounded, AppTone.attendance),
+    _NavItem('Logbook', Icons.menu_book_outlined, Icons.menu_book_rounded, AppTone.logbook),
+    _NavItem('Mikro Skill', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded, AppTone.microSkill),
+    _NavItem('Sharing', Icons.forum_outlined, Icons.forum_rounded, AppTone.sharing),
+    _NavItem('Profil', Icons.person_outline_rounded, Icons.person_rounded, AppTone.profile),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: AppColors.line)),
+        boxShadow: [
+          BoxShadow(color: Color(0x0A0F1E50), blurRadius: 20, offset: Offset(0, -6)),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: _NavButton(
+                    item: items[i],
+                    selected: i == selectedIndex,
+                    onTap: () => onTap(i),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -56,166 +99,74 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 }
 
-class _NavBarContent extends StatefulWidget {
-  final int selectedIndex;
-  final ValueChanged<int> onTap;
+class _NavButton extends StatelessWidget {
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
 
-  const _NavBarContent({required this.selectedIndex, required this.onTap});
-
-  @override
-  State<_NavBarContent> createState() => _NavBarContentState();
-}
-
-class _NavBarContentState extends State<_NavBarContent> {
-  final ScrollController _scrollController = ScrollController();
-  bool _showRightIndicator = true;
-  bool _showLeftIndicator = false;
-
-  static const List<Map<String, dynamic>> destinations = [
-    {'label': 'Dashboard', 'icon': Icons.dashboard_outlined, 'selectedIcon': Icons.dashboard},
-    {'label': 'History', 'icon': Icons.history_outlined, 'selectedIcon': Icons.history},
-    {'label': 'Logbook', 'icon': Icons.menu_book_outlined, 'selectedIcon': Icons.menu_book},
-    {'label': 'Micro Skill', 'icon': Icons.psychology_outlined, 'selectedIcon': Icons.psychology},
-    {'label': 'Sharing', 'icon': Icons.co_present_outlined, 'selectedIcon': Icons.co_present},
-    {'label': 'Profile', 'icon': Icons.person_outline, 'selectedIcon': Icons.person},
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    if (!_scrollController.hasClients) return;
-    final maxScroll = _scrollController.position.maxScrollExtent;
-    final currentScroll = _scrollController.offset;
-
-    setState(() {
-      _showRightIndicator = currentScroll < maxScroll - 10;
-      _showLeftIndicator = currentScroll > 10;
-    });
-  }
+  const _NavButton({required this.item, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final itemWidth = MediaQuery.of(context).size.width / 4.5;
-
-    return Stack(
-      children: [
-        // Scrollable navbar items
-        ListView.builder(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          itemCount: destinations.length,
-          itemBuilder: (context, index) {
-            final isSelected = widget.selectedIndex == index;
-            final dest = destinations[index];
-
-            return InkWell(
-              onTap: () => widget.onTap(index),
-              child: SizedBox(
-                width: itemWidth,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(
-                        isSelected ? dest['selectedIcon'] as IconData : dest['icon'] as IconData,
-                        color: isSelected ? AppColors.primary : AppColors.outline,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      dest['label'] as String,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color: isSelected ? AppColors.primary : AppColors.outline,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+    final tone = item.tone;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: item.label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? tone.bg : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected ? tone.icon : tone.bg,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: tone.icon.withValues(alpha: 0.5),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
+                            spreadRadius: -5,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Icon(
+                  selected ? item.selectedIcon : item.icon,
+                  size: 17,
+                  color: selected ? Colors.white : tone.icon,
                 ),
               ),
-            );
-          },
+              const SizedBox(height: 4),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? tone.fg : AppColors.outline,
+                ),
+              ),
+            ],
+          ),
         ),
-
-        // Fade gradient kanan + ikon panah
-        if (_showRightIndicator)
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Container(
-                width: 36,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      AppColors.surfaceContainerLowest.withOpacity(0.0),
-                      AppColors.surfaceContainerLowest.withOpacity(0.9),
-                    ],
-                  ),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.outline,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-        // Fade gradient kiri
-        if (_showLeftIndicator)
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Container(
-                width: 36,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerRight,
-                    end: Alignment.centerLeft,
-                    colors: [
-                      AppColors.surfaceContainerLowest.withOpacity(0.0),
-                      AppColors.surfaceContainerLowest.withOpacity(0.9),
-                    ],
-                  ),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.chevron_left_rounded,
-                    color: AppColors.outline,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }

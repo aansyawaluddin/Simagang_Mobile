@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../models/sharing_session.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/m_ui.dart';
 import '../providers/sharing_session_provider.dart';
 import 'sharing_session_detail_page.dart';
 
@@ -14,6 +15,8 @@ class SharingSessionPage extends StatefulWidget {
 }
 
 class _SharingSessionPageState extends State<SharingSessionPage> {
+  static const _tone = AppTone.sharing;
+
   @override
   void initState() {
     super.initState();
@@ -25,16 +28,6 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
     try {
       await context.read<SharingSessionProvider>().fetchSessions();
     } catch (_) {}
-  }
-
-  String _formatDate(String? dateStr) {
-    if (dateStr == null) return '-';
-    try {
-      final date = DateTime.parse(dateStr);
-      return DateFormat('dd MMMM yyyy', 'id').format(date);
-    } catch (e) {
-      return dateStr;
-    }
   }
 
   String _getWeekTitle(DateTime monday) {
@@ -68,520 +61,234 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
     final provider = context.watch<SharingSessionProvider>();
     final groupedSessions = provider.groupedByWeek;
     final pageWeekKeys = provider.pageWeekKeys;
-    final lastPage = provider.lastPage;
+    final involved = provider.sessions.where((s) => s.isSpeaker || s.isModerator).length;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text(
-          'Sharing Session',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        elevation: 0,
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: const BrandTitle(),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded, color: AppColors.outline),
             onPressed: _fetchSessions,
             tooltip: 'Segarkan Data',
           ),
+          const SizedBox(width: 8),
         ],
       ),
-      body: provider.isLoading || !provider.hasLoaded
-          ? const Center(child: CircularProgressIndicator())
-          : provider.error != null
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        provider.error!,
-                        style: const TextStyle(color: AppColors.error),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _fetchSessions,
-                        child: const Text('Coba Lagi'),
-                      ),
-                    ],
-                  ),
-                )
-              : provider.sessions.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.event_note_rounded,
-                            size: 64,
-                            color: AppColors.outline.withOpacity(0.4),
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Belum ada jadwal Sharing Session.',
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: AppColors.outline,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Column(
+      body: RefreshIndicator(
+        onRefresh: _fetchSessions,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            MPageHeader(
+              tone: _tone,
+              icon: Icons.forum_rounded,
+              title: 'Sharing Session',
+              subtitle: 'Agenda diskusi dan transfer pengetahuan antar peserta magang.',
+              bottom: provider.hasLoaded && provider.error == null
+                  ? Row(
                       children: [
-                        Expanded(
-                          child: RefreshIndicator(
-                            onRefresh: _fetchSessions,
-                            child: ListView.builder(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                              itemCount: pageWeekKeys.length,
-                              itemBuilder: (context, index) {
-                                final monday = pageWeekKeys[index];
-                                final weekSessions = groupedSessions[monday]!;
-                                final weekTitle = _getWeekTitle(monday);
-                                final dateRange = _getWeekDateRange(monday);
-
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildWeekHeader(
-                                      weekTitle,
-                                      dateRange,
-                                      weekSessions.length,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    ...weekSessions.map(
-                                      (session) => Padding(
-                                        padding: const EdgeInsets.only(
-                                            bottom: 12),
-                                        child: _buildSessionCard(session),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        _buildPaginationBar(lastPage),
+                        Expanded(child: _headerStat('Total Sesi', '${provider.sessions.length}', Icons.event_note_rounded)),
+                        const SizedBox(width: 10),
+                        Expanded(child: _headerStat('Tugas Saya', '$involved', Icons.mic_rounded)),
                       ],
-                    ),
+                    )
+                  : null,
+            ),
+            const SizedBox(height: 16),
+            if (provider.isLoading || !provider.hasLoaded)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (provider.error != null)
+              MCard(
+                child: MEmpty(
+                  icon: Icons.cloud_off_rounded,
+                  title: provider.error!,
+                  action: ElevatedButton.icon(
+                    onPressed: _fetchSessions,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Coba Lagi'),
+                  ),
+                ),
+              )
+            else if (provider.sessions.isEmpty)
+              const MCard(
+                child: MEmpty(icon: Icons.event_note_rounded, title: 'Belum ada jadwal Sharing Session.'),
+              )
+            else ...[
+              for (final monday in pageWeekKeys) ...[
+                _buildWeekHeader(_getWeekTitle(monday), _getWeekDateRange(monday), groupedSessions[monday]!.length),
+                const SizedBox(height: 10),
+                for (final session in groupedSessions[monday]!) ...[
+                  _buildSessionCard(session),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 10),
+              ],
+              MPagination(
+                currentPage: provider.currentPage,
+                lastPage: provider.lastPage,
+                onPageChanged: provider.goToPage,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildPaginationBar(int lastPage) {
-    final provider = context.read<SharingSessionProvider>();
-    final currentPage = provider.currentPage;
+  Widget _headerStat(String label, String value, IconData icon) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 12,
-        horizontal: 16,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-        border: Border(
-          top: BorderSide(
-            color: AppColors.outlineVariant.withOpacity(0.4),
-          ),
-        ),
+        color: Colors.white.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: _tone.line),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'Halaman $currentPage dari $lastPage',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.outline,
-              fontWeight: FontWeight.w600,
-            ),
+          Icon(icon, size: 18, color: _tone.icon),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _tone.fg)),
           ),
-          Row(
-            children: [
-              _buildPageArrow(Icons.chevron_left_rounded, currentPage > 1, () {
-                if (currentPage > 1) {
-                  provider.goToPage(currentPage - 1);
-                }
-              }),
-              const SizedBox(width: 6),
-              Builder(
-                builder: (context) {
-                  List<Widget> buttons = [];
-                  for (int i = 1; i <= lastPage; i++) {
-                    if (i == 1 ||
-                        i == lastPage ||
-                        (i >= currentPage - 1 && i <= currentPage + 1)) {
-                      buttons.add(
-                        GestureDetector(
-                          onTap: () {
-                            if (currentPage != i) {
-                              provider.goToPage(i);
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: _buildPageNumButton('$i', currentPage == i),
-                          ),
-                        ),
-                      );
-                    } else if (i == currentPage - 2 || i == currentPage + 2) {
-                      buttons.add(
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(
-                            '...',
-                            style: TextStyle(
-                              color: AppColors.outline,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                  }
-                  return Row(children: buttons);
-                },
-              ),
-              const SizedBox(width: 2),
-              _buildPageArrow(Icons.chevron_right_rounded, currentPage < lastPage, () {
-                if (currentPage < lastPage) {
-                  provider.goToPage(currentPage + 1);
-                }
-              }),
-            ],
-          ),
+          Text(value, style: monoStyle(fontSize: 17)),
         ],
-      ),
-    );
-  }
-
-  Widget _buildPageNumButton(String num, bool isActive) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: isActive ? AppColors.primary : Colors.transparent,
-        border: isActive
-            ? null
-            : Border.all(color: AppColors.outlineVariant.withOpacity(0.6)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        num,
-        style: TextStyle(
-          color: isActive ? Colors.white : AppColors.onSurface,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPageArrow(IconData icon, bool isEnabled, VoidCallback onTap) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isEnabled ? onTap : null,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: isEnabled
-                ? Colors.transparent
-                : AppColors.surfaceContainerLow.withOpacity(0.5),
-            border: Border.all(
-              color: isEnabled
-                  ? AppColors.outlineVariant
-                  : AppColors.outlineVariant.withOpacity(0.4),
-            ),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: isEnabled
-                ? AppColors.onSurface
-                : AppColors.outline.withOpacity(0.4),
-          ),
-        ),
       ),
     );
   }
 
   Widget _buildWeekHeader(String title, String dateRange, int count) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-          color: AppColors.primary.withOpacity(0.18),
-          width: 1.2,
+    return Row(
+      children: [
+        MIconChip(icon: Icons.calendar_month_rounded, tone: _tone, size: 32),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.onSurface)),
+              Text(dateRange, style: const TextStyle(fontSize: 11.5, color: AppColors.outline)),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.calendar_month_rounded,
-              color: Colors.white,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  dateRange,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.outline,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text(
-              '$count Sesi',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
+        MBadge.tone('$count Sesi', _tone),
+      ],
     );
   }
 
   Widget _buildSessionCard(SharingSession session) {
     final isUserInvolved = session.isSpeaker || session.isModerator;
+    final date = DateTime.tryParse(session.sessionDate ?? '');
 
-    return Card(
-      elevation: 2,
-      shadowColor: Colors.black.withOpacity(0.06),
+    return Material(
+      color: AppColors.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(
-          color: isUserInvolved
-              ? AppColors.primary.withOpacity(0.5)
-              : AppColors.outlineVariant.withOpacity(0.6),
-          width: isUserInvolved ? 1.5 : 1.0,
-        ),
+        side: BorderSide(color: isUserInvolved ? _tone.icon.withValues(alpha: 0.55) : AppColors.cardBorder),
       ),
-      color: AppColors.surfaceContainerLowest,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => SharingSessionDetailPage(
-                sessionId: session.id,
-                session: session,
-              ),
+              builder: (context) => SharingSessionDetailPage(sessionId: session.id, session: session),
             ),
           );
         },
-        borderRadius: BorderRadius.circular(AppRadius.card),
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
+          padding: const EdgeInsets.all(14),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Status badges row
-              if (session.isSpeaker ||
-                  session.isModerator ||
-                  session.evaluationIsOpen) ...[
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+              Container(
+                width: 50,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _tone.bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _tone.line),
+                ),
+                child: Column(
                   children: [
-                    if (session.isSpeaker)
-                      _buildBadge(
-                          'Pemateri', AppColors.primary, Icons.mic_rounded),
-                    if (session.isModerator)
-                      _buildBadge('Moderator', AppColors.secondary,
-                          Icons.support_agent_rounded),
-                    if (session.evaluationIsOpen)
-                      _buildBadge('Evaluasi Dibuka', const Color(0xFF16A34A),
-                          Icons.fact_check_rounded),
+                    Text(date != null ? DateFormat('dd').format(date) : '--', style: monoStyle(fontSize: 18, color: _tone.fg)),
+                    Text(
+                      date != null ? DateFormat('MMM', 'id').format(date).toUpperCase() : '',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _tone.fg),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 10),
-              ],
-
-              // Title
-              Text(
-                session.title ?? 'Tanpa Judul',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  height: 1.3,
-                  color: AppColors.onSurface,
-                ),
               ),
-              const SizedBox(height: 12),
-
-              // Divider
-              Divider(
-                color: AppColors.outlineVariant.withOpacity(0.4),
-                height: 1,
-              ),
-              const SizedBox(height: 12),
-
-              // Date & Time
-              Row(
-                children: [
-                  const Icon(Icons.calendar_today_rounded,
-                      size: 14, color: AppColors.outline),
-                  const SizedBox(width: 6),
-                  Text(
-                    _formatDate(session.sessionDate),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.outline,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Icon(Icons.access_time_rounded,
-                      size: 14, color: AppColors.outline),
-                  const SizedBox(width: 6),
-                  Text(
-                    session.startTime?.substring(0, 5) ?? '-',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.outline,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Speaker & Location row
-              Row(
-                children: [
-                  const Icon(Icons.person_rounded,
-                      size: 15, color: AppColors.primary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Pemateri: ${session.speakerName ?? '-'}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (session.location != null &&
-                      session.location!.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (session.isSpeaker || session.isModerator || session.evaluationIsOpen) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
-                          const Icon(Icons.location_on_rounded,
-                              size: 12, color: AppColors.primary),
-                          const SizedBox(width: 4),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 110),
-                            child: Text(
-                              session.location!,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.onSurface,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                          if (session.isSpeaker) MBadge.tone('Pemateri', AppTone.blue, icon: Icons.mic_rounded),
+                          if (session.isModerator) MBadge.tone('Moderator', AppTone.violet, icon: Icons.support_agent_rounded),
+                          if (session.evaluationIsOpen) MBadge.tone('Evaluasi Dibuka', AppTone.green, icon: Icons.fact_check_rounded),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      session.title ?? 'Tanpa Judul',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, height: 1.3, color: AppColors.onSurface),
+                    ),
+                    const SizedBox(height: 6),
+                    Text.rich(
+                      TextSpan(children: [
+                        const TextSpan(text: 'Pemateri: '),
+                        TextSpan(
+                          text: session.speakerName ?? '-',
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.onSurface),
+                        ),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: AppColors.outline),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        MBadge(
+                          text: '${session.startTime != null && session.startTime!.length >= 5 ? session.startTime!.substring(0, 5) : (session.startTime ?? '-')} WITA',
+                          icon: Icons.schedule_rounded,
+                          background: const Color(0xFFE0F2FE),
+                          foreground: const Color(0xFF0369A1),
+                        ),
+                        if (session.location != null && session.location!.isNotEmpty)
+                          MBadge(
+                            text: session.location!,
+                            icon: Icons.location_on_rounded,
+                            background: AppTone.orange.bg,
+                            foreground: AppTone.orange.fg,
+                          ),
+                      ],
                     ),
                   ],
-                ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(left: 4, top: 2),
+                child: Icon(Icons.chevron_right_rounded, color: AppColors.outlineVariant),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildBadge(String label, Color color, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: color.withOpacity(0.3), width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
       ),
     );
   }
