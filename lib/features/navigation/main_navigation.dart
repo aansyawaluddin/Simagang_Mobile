@@ -33,7 +33,8 @@ class _MainNavigationState extends State<MainNavigation> {
         index: _selectedIndex,
         children: _screens,
       ),
-      bottomNavigationBar: _BottomNav(
+      bottomNavigationBar: AppBottomNav(
+        items: _items,
         selectedIndex: _selectedIndex,
         onTap: (index) => setState(() => _selectedIndex = index),
       ),
@@ -41,31 +42,33 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 }
 
-class _NavItem {
+/// Menu navigasi bawah intern.
+const List<NavItem> _items = [
+  NavItem('Dashboard', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, AppTone.dashboard),
+  NavItem('Absensi', Icons.event_available_outlined, Icons.event_available_rounded, AppTone.attendance),
+  NavItem('Logbook', Icons.menu_book_outlined, Icons.menu_book_rounded, AppTone.logbook),
+  NavItem('Mikro Skill', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded, AppTone.microSkill),
+  NavItem('Sharing', Icons.forum_outlined, Icons.forum_rounded, AppTone.sharing),
+  NavItem('Profil', Icons.person_outline_rounded, Icons.person_rounded, AppTone.profile),
+];
+
+class NavItem {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
   final AppTone tone;
 
-  const _NavItem(this.label, this.icon, this.selectedIcon, this.tone);
+  const NavItem(this.label, this.icon, this.selectedIcon, this.tone);
 }
 
 /// Navigasi bawah bergaya menu sidebar web: tiap menu punya warna sendiri,
-/// menu aktif berupa pil lembut dengan chip ikon terisi.
-class _BottomNav extends StatelessWidget {
+/// menu aktif berupa pil lembut dengan chip ikon terisi. Dipakai intern dan mentor.
+class AppBottomNav extends StatelessWidget {
+  final List<NavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onTap;
 
-  const _BottomNav({required this.selectedIndex, required this.onTap});
-
-  static const List<_NavItem> items = [
-    _NavItem('Dashboard', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, AppTone.dashboard),
-    _NavItem('Absensi', Icons.event_available_outlined, Icons.event_available_rounded, AppTone.attendance),
-    _NavItem('Logbook', Icons.menu_book_outlined, Icons.menu_book_rounded, AppTone.logbook),
-    _NavItem('Mikro Skill', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded, AppTone.microSkill),
-    _NavItem('Sharing', Icons.forum_outlined, Icons.forum_rounded, AppTone.sharing),
-    _NavItem('Profil', Icons.person_outline_rounded, Icons.person_rounded, AppTone.profile),
-  ];
+  const AppBottomNav({super.key, required this.items, required this.selectedIndex, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +103,7 @@ class _BottomNav extends StatelessWidget {
 }
 
 class _NavButton extends StatelessWidget {
-  final _NavItem item;
+  final NavItem item;
   final bool selected;
   final VoidCallback onTap;
 

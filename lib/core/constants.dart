@@ -17,6 +17,17 @@ class ApiConstants {
   static const String microSkills = '/micro-skills';
   static const String sharingSessions = '/sharing-sessions';
 
+  // Mentor
+  static const String mentorDashboard = '/mentor/dashboard';
+  static const String mentorInterns = '/mentor/interns';
+  static const String mentorAttendances = '/mentor/attendances';
+  static const String mentorAttendancePhoto = '/mentor/attendance/photo';
+  static const String mentorLogbooks = '/mentor/logbooks';
+  static const String mentorLogbookPhoto = '/mentor/logbooks/photo';
+  static const String mentorMicroSkills = '/mentor/micro-skills';
+  static const String mentorMicroSkillPhoto = '/mentor/micro-skills/photo';
+  static const String mentorReports = '/mentor/reports';
+
   static String secureUrl(String url) {
     if (baseUrl.startsWith('https://') && url.startsWith('http://')) {
       return 'https://${url.substring('http://'.length)}';
