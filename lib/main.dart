@@ -15,12 +15,14 @@ import 'features/attendance/providers/attendance_provider.dart';
 import 'features/auth/pages/login_page.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/logbook/providers/logbook_provider.dart';
+import 'features/mentor/pages/mentor_navigation.dart';
+import 'features/mentor/providers/mentor_providers.dart';
 import 'features/micro_skill/providers/micro_skill_provider.dart';
 import 'features/navigation/main_navigation.dart';
 import 'features/sharing_session/providers/sharing_session_provider.dart';
 import 'shared/providers/user_scoped_provider.dart';
 import 'shared/theme/app_theme.dart';
-import 'shared/widgets/m_ui.dart';
+import 'shared/widgets/splash_screen.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -78,6 +80,14 @@ class MyApp extends StatelessWidget {
         _userScoped(LogbookProvider.new),
         _userScoped(MicroSkillProvider.new),
         _userScoped(SharingSessionProvider.new),
+        // Mentor
+        _userScoped(MentorDashboardProvider.new),
+        _userScoped(MentorInternProvider.new),
+        _userScoped(MentorAttendanceProvider.new),
+        _userScoped(MentorLogbookProvider.new),
+        _userScoped(MentorMicroSkillProvider.new),
+        _userScoped(MentorLeaderboardProvider.new),
+        _userScoped(MentorReportProvider.new),
       ],
       child: MaterialApp(
         navigatorKey: navigatorKey,
@@ -86,24 +96,18 @@ class MyApp extends StatelessWidget {
         theme: getAppTheme(),
         home: Consumer<AuthProvider>(
           builder: (context, auth, _) {
-            if (auth.isLoading && !auth.isAuthenticated) {
-              return const Scaffold(
-                backgroundColor: AppColors.hero,
-                body: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      BrandTitle(logoSize: 90),
-                      SizedBox(height: 28),
-                      SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                    ],
-                  ),
-                ),
-              );
+            final Widget page;
+            if (auth.isCheckingSession) {
+              page = const SplashLoading(key: ValueKey('splash'));
+            } else {
+              page = !auth.isAuthenticated
+                  ? const LoginPage()
+                  : auth.isMentor
+                      ? const MentorNavigation()
+                      : const MainNavigation();
             }
-            return auth.isAuthenticated
-                ? const MainNavigation()
-                : const LoginPage();
+            // Splash memudar keluar seperti di web (opacity .45 dtk).
+            return AnimatedSwitcher(duration: const Duration(milliseconds: 450), child: page);
           },
         ),
       ),

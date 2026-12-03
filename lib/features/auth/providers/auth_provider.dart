@@ -9,10 +9,15 @@ class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _isCheckingSession = true;
   Map<String, dynamic>? _user;
   String? _token;
 
   bool get isLoading => _isLoading;
+
+  /// True hanya saat sesi tersimpan dicek ketika aplikasi dibuka (layar splash).
+  /// Sengaja terpisah dari [isLoading] supaya proses login tidak menutup halaman login.
+  bool get isCheckingSession => _isCheckingSession;
 
   /// True saat update profil / foto sedang berjalan.
   bool get isSaving => _isSaving;
@@ -25,9 +30,19 @@ class AuthProvider extends ChangeNotifier {
   Map<String, dynamic>? get internData =>
       _user?['intern_data'] is Map ? Map<String, dynamic>.from(_user!['intern_data']) : null;
 
+  Map<String, dynamic>? get mentorData =>
+      _user?['mentor_data'] is Map ? Map<String, dynamic>.from(_user!['mentor_data']) : null;
+
+  /// Peran akun dari server: 'intern' atau 'mentor'.
+  String get role => _user?['role']?.toString() ?? 'intern';
+  bool get isMentor => role == 'mentor';
+
+  /// Data profil sesuai peran (telepon, foto, dll.).
+  Map<String, dynamic>? get profileData => isMentor ? mentorData : internData;
+
   /// URL foto profil, atau avatar inisial jika belum ada foto.
   String avatarUrl({String fallbackName = 'Peserta'}) {
-    final photoPath = internData?['photo_path'];
+    final photoPath = profileData?['photo_path'];
     if (photoPath != null) return '${ApiConstants.storageUrl}/$photoPath';
     return 'https://ui-avatars.com/api/?name=${_user?['name'] ?? fallbackName}&background=random';
   }
@@ -120,6 +135,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _isLoading = false;
+    _isCheckingSession = false;
     notifyListeners();
   }
 

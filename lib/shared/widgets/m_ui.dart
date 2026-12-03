@@ -402,6 +402,8 @@ class MHero extends StatelessWidget {
         ),
       ),
       child: Stack(
+        // Isi banner selebar banner, supaya konten yang di-center benar-benar di tengah.
+        fit: StackFit.passthrough,
         children: [
           Positioned(
             right: -60,

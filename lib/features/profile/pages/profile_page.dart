@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/m_ui.dart';
-import '../../auth/pages/login_page.dart';
 import '../../auth/providers/auth_provider.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -37,11 +36,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     
     final auth = context.read<AuthProvider>();
     final user = auth.user ?? {};
-    final internData = user['intern_data'] ?? {};
-    
+    final profileData = auth.profileData ?? const {};
+
     _nameController = TextEditingController(text: user['name'] ?? '');
     _emailController = TextEditingController(text: user['email'] ?? '');
-    _phoneController = TextEditingController(text: internData['phone'] ?? '');
+    _phoneController = TextEditingController(text: profileData['phone']?.toString() ?? '');
 
     _oldPasswordController = TextEditingController();
     _newPasswordController = TextEditingController();
@@ -145,13 +144,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(dialogContext); // Tutup dialog
+              // Tutup halaman yang mungkin masih terbuka, lalu logout. Halaman
+              // utama di main.dart otomatis berganti ke LoginPage, dan setelah
+              // login berikutnya kembali ke dashboard. Jangan push LoginPage
+              // baru: itu membuang halaman utama sehingga login tidak bisa masuk.
+              Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
               await context.read<AuthProvider>().logout();
-              if (mounted) {
-                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (context) => const LoginPage()),
-                  (route) => false,
-                );
-              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Keluar'),
@@ -187,7 +185,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final isSaving = auth.isSaving;
-    final intern = auth.internData;
+    final isMentor = auth.isMentor;
+    // Badge di bawah email: kampus untuk peserta, jabatan untuk mentor.
+    final Object? badgeText = isMentor ? (auth.mentorData?['position']) : (auth.internData?['institution']);
     const tone = AppTone.profile;
 
     return Scaffold(
@@ -253,7 +253,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    auth.user?['name'] ?? 'Peserta',
+                    auth.user?['name'] ?? (isMentor ? 'Mentor' : 'Peserta'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                   ),
@@ -263,11 +263,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12.5, color: Color(0xFF55637A)),
                   ),
-                  if (intern?['institution'] != null) ...[
+                  if (badgeText != null && badgeText.toString().isNotEmpty) ...[
                     const SizedBox(height: 10),
                     MBadge(
-                      text: intern!['institution'].toString(),
-                      icon: Icons.school_rounded,
+                      text: badgeText.toString(),
+                      icon: isMentor ? Icons.badge_rounded : Icons.school_rounded,
                       background: Colors.white,
                       foreground: tone.fg,
                     ),
@@ -285,8 +285,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Unggah foto formal untuk identitas magang',
+                  Text(
+                    isMentor ? 'Unggah foto formal untuk identitas mentor' : 'Unggah foto formal untuk identitas magang',
                     style: TextStyle(fontSize: 11.5, color: Color(0xFF55637A)),
                   ),
                 ],
