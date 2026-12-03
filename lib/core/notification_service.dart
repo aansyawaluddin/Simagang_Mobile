@@ -10,7 +10,6 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   static const String _defaultIcon = '@mipmap/ic_launcher';
 
-  // IDs for scheduled daily check-in reminders (Mon=1, Tue=2, ..., Fri=5)
   static const int _reminderBaseId = 1001;
 
   static Future<void> init() async {
