@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/constants.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../shared/theme/app_theme.dart';
@@ -633,7 +634,7 @@ class _MicroSkillPageState extends State<MicroSkillPage> {
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.card),
               child: Image.network(
-                photoUrl.toString(),
+                ApiConstants.secureUrl(photoUrl.toString()),
                 width: double.infinity,
                 height: 180,
                 fit: BoxFit.cover,

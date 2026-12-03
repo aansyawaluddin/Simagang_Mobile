@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../core/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/sharing_session.dart';
@@ -191,7 +192,7 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
                                   ? ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
                                       child: Image.network(
-                                        widget.session.documentationPhotoUrl!,
+                                        ApiConstants.secureUrl(widget.session.documentationPhotoUrl!),
                                         fit: BoxFit.cover,
                                         width: double.infinity,
                                       ),

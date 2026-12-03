@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/constants.dart';
 import 'package:intl/intl.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../core/storage.dart';
@@ -337,19 +338,23 @@ class _LogbookPageState extends State<LogbookPage> {
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.card),
               child: Image.network(
-                item['photo_url'],
+                ApiConstants.secureUrl(item['photo_url']),
                 width: double.infinity,
                 height: 200,
                 fit: BoxFit.cover,
                 headers: {'Authorization': 'Bearer $_token'},
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: double.infinity,
-                  height: 150,
-                  color: AppColors.surfaceContainerLow,
-                  child: const Center(
-                    child: Icon(Icons.broken_image, size: 40, color: AppColors.outline),
-                  ),
-                ),
+                errorBuilder: (context, error, stackTrace) {
+                  debugPrint('[Logbook] Gagal memuat foto: ${item['photo_url']}');
+                  debugPrint('[Logbook] Error: $error');
+                  return Container(
+                    width: double.infinity,
+                    height: 150,
+                    color: AppColors.surfaceContainerLow,
+                    child: const Center(
+                      child: Icon(Icons.broken_image, size: 40, color: AppColors.outline),
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 16),

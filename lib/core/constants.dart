@@ -16,6 +16,13 @@ class ApiConstants {
   static const String logbooks = '/logbooks';
   static const String microSkills = '/micro-skills';
   static const String sharingSessions = '/sharing-sessions';
+
+  static String secureUrl(String url) {
+    if (baseUrl.startsWith('https://') && url.startsWith('http://')) {
+      return 'https://${url.substring('http://'.length)}';
+    }
+    return url;
+  }
 }
 
 class StorageKeys {

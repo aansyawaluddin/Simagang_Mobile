@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../core/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
@@ -266,7 +267,7 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(AppRadius.input),
                               child: Image.network(
-                                widget.initialData!['photo_url'],
+                                ApiConstants.secureUrl(widget.initialData!['photo_url']),
                                 fit: BoxFit.cover,
                                 width: double.infinity,
                                 height: double.infinity,

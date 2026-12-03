@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/constants.dart';
 import '../../models/sharing_session.dart';
 import '../../shared/theme/app_theme.dart';
 import 'package:intl/intl.dart';
@@ -87,7 +88,7 @@ class _SharingSessionDetailPageState extends State<SharingSessionDetailPage> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  _session.documentationPhotoUrl!,
+                  ApiConstants.secureUrl(_session.documentationPhotoUrl!),
                   width: double.infinity,
                   height: 200,
                   fit: BoxFit.cover,
