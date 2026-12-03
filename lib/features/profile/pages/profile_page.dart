@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
-import '../../shared/theme/app_theme.dart';
-import '../auth/auth_provider.dart';
-import '../auth/login_page.dart';
-import '../../core/constants.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../auth/pages/login_page.dart';
+import '../../auth/providers/auth_provider.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -17,7 +16,6 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final ImagePicker _picker = ImagePicker();
-  bool _isSaving = false;
 
   // Text Controllers
   late TextEditingController _nameController;
@@ -72,8 +70,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (image == null) return;
 
       if (!mounted) return;
-      setState(() => _isSaving = true);
-
       final auth = context.read<AuthProvider>();
       final formData = FormData.fromMap({
         'photo': await MultipartFile.fromFile(image.path, filename: image.name),
@@ -92,17 +88,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           SnackBar(content: Text('Gagal memperbarui foto: $e'), backgroundColor: AppColors.error),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
     }
   }
 
   Future<void> _saveProfile() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    setState(() => _isSaving = true);
 
     try {
       final auth = context.read<AuthProvider>();
@@ -135,10 +125,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           SnackBar(content: Text('Gagal memperbarui profil: $e'), backgroundColor: AppColors.error),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
     }
   }
 
@@ -146,6 +132,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
+    final auth = context.watch<AuthProvider>();
+    final isSaving = auth.isSaving;
 
     const double containerMargin = 20.0;
     const double stackMd = 16.0;
@@ -238,11 +226,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               width: 4,
                             ),
                             image: DecorationImage(
-                              image: NetworkImage(
-                                context.watch<AuthProvider>().user?['intern_data']?['photo_path'] != null
-                                  ? '${ApiConstants.storageUrl}/${context.watch<AuthProvider>().user!['intern_data']['photo_path']}'
-                                  : 'https://ui-avatars.com/api/?name=${context.watch<AuthProvider>().user?['name'] ?? 'User'}&background=random',
-                              ),
+                              image: NetworkImage(auth.avatarUrl(fallbackName: 'User')),
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -273,7 +257,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             borderRadius: BorderRadius.circular(AppRadius.card),
                           ),
                         ),
-                        onPressed: _isSaving ? null : _pickAndUploadImage,
+                        onPressed: isSaving ? null : _pickAndUploadImage,
                         child: Text(
                           'Ganti Foto',
                           style: textTheme.titleMedium?.copyWith(
@@ -530,8 +514,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   elevation: 0,
                 ),
-                onPressed: _isSaving ? null : _saveProfile,
-                child: _isSaving
+                onPressed: isSaving ? null : _saveProfile,
+                child: isSaving
                     ? const SizedBox(
                         width: 24,
                         height: 24,

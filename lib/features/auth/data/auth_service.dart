@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import '../../core/api_client.dart';
-import '../../core/storage.dart';
-import '../../core/constants.dart';
+import '../../../core/api_client.dart';
+import '../../../core/storage.dart';
+import '../../../core/constants.dart';
 
 class AuthService {
   final Dio _dio = ApiClient.instance;

@@ -1,55 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../shared/theme/app_theme.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../providers/micro_skill_provider.dart';
 
-class MicroSkillRecommendationPage extends StatefulWidget {
-  final List<dynamic> recommendations;
+class MicroSkillRecommendationPage extends StatelessWidget {
+  const MicroSkillRecommendationPage({super.key});
 
-  const MicroSkillRecommendationPage({
-    super.key,
-    required this.recommendations,
-  });
-
-  @override
-  State<MicroSkillRecommendationPage> createState() => _MicroSkillRecommendationPageState();
-}
-
-class _MicroSkillRecommendationPageState extends State<MicroSkillRecommendationPage> {
-  List<String> _hiddenRecs = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadHiddenRecs();
-  }
-
-  Future<void> _loadHiddenRecs() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _hiddenRecs = prefs.getStringList('hidden_micro_skills') ?? [];
-    });
-  }
-
-  Future<void> _toggleRecommendation(String title) async {
-    final prefs = await SharedPreferences.getInstance();
-    final hidden = prefs.getStringList('hidden_micro_skills') ?? [];
-    bool isMarked = false;
-
-    if (hidden.contains(title)) {
-      hidden.remove(title);
-    } else {
-      hidden.add(title);
-      isMarked = true;
-    }
-    
-    await prefs.setStringList('hidden_micro_skills', hidden);
-    
-    setState(() {
-      _hiddenRecs = hidden;
-    });
-    
-    if (mounted) {
+  Future<void> _toggleRecommendation(BuildContext context, String title) async {
+    final isMarked = await context.read<MicroSkillProvider>().toggleRecommendationDone(title);
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isMarked ? 'Tugas ditandai selesai' : 'Tanda selesai dibatalkan')),
       );
@@ -58,12 +18,14 @@ class _MicroSkillRecommendationPageState extends State<MicroSkillRecommendationP
 
   @override
   Widget build(BuildContext context) {
+    final recommendations = context.watch<MicroSkillProvider>().allRecommendations;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Semua Rekomendasi'),
         backgroundColor: AppColors.surfaceContainerLowest,
       ),
-      body: widget.recommendations.isEmpty
+      body: recommendations.isEmpty
           ? Center(
               child: Text(
                 'Belum ada rekomendasi tugas',
@@ -72,9 +34,9 @@ class _MicroSkillRecommendationPageState extends State<MicroSkillRecommendationP
             )
           : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: widget.recommendations.length,
+              itemCount: recommendations.length,
               itemBuilder: (context, index) {
-                final rec = widget.recommendations[index];
+                final rec = recommendations[index];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12.0),
                   child: _buildRecommendationCard(context, rec),
@@ -87,6 +49,7 @@ class _MicroSkillRecommendationPageState extends State<MicroSkillRecommendationP
   Widget _buildRecommendationCard(BuildContext context, Map<String, dynamic> item) {
     final title = item['judul_micro'] ?? 'Tugas Mikro Skill';
     final desc = item['deskripsi'] ?? 'Rekomendasi untuk dikerjakan';
+    final isDone = context.watch<MicroSkillProvider>().isRecommendationDone(title);
 
     return Container(
       width: double.infinity,
@@ -120,15 +83,15 @@ class _MicroSkillRecommendationPageState extends State<MicroSkillRecommendationP
                 ),
               ),
               InkWell(
-                onTap: () => _toggleRecommendation(title),
+                onTap: () => _toggleRecommendation(context, title),
                 borderRadius: BorderRadius.circular(999),
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: _hiddenRecs.contains(title) ? Colors.green : AppColors.outline.withValues(alpha: 0.1),
+                    color: isDone ? Colors.green : AppColors.outline.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.check, size: 20, color: _hiddenRecs.contains(title) ? Colors.white : AppColors.outline),
+                  child: Icon(Icons.check, size: 20, color: isDone ? Colors.white : AppColors.outline),
                 ),
               ),
             ],

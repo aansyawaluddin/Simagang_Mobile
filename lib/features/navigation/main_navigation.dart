@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../shared/theme/app_theme.dart';
-import 'attendance/attendance_page.dart';
-import 'attendance/history_page.dart';
-import 'profile/profile_page.dart';
-import 'logbook/logbook_page.dart';
-import 'micro_skill/micro_skill_page.dart';
-import 'sharing_session/sharing_session_page.dart';
+import '../../shared/theme/app_theme.dart';
+import '../attendance/pages/attendance_page.dart';
+import '../attendance/pages/history_page.dart';
+import '../logbook/pages/logbook_page.dart';
+import '../micro_skill/pages/micro_skill_page.dart';
+import '../profile/pages/profile_page.dart';
+import '../sharing_session/pages/sharing_session_page.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});

@@ -1,17 +1,36 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'auth_service.dart';
-import '../../core/storage.dart';
+import '../../../core/constants.dart';
+import '../../../core/storage.dart';
+import '../data/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   bool _isLoading = false;
+  bool _isSaving = false;
   Map<String, dynamic>? _user;
+  String? _token;
 
   bool get isLoading => _isLoading;
+
+  /// True saat update profil / foto sedang berjalan.
+  bool get isSaving => _isSaving;
   Map<String, dynamic>? get user => _user;
   bool get isAuthenticated => _user != null;
+
+  /// Token API untuk memuat gambar yang butuh header Authorization.
+  String? get token => _token;
+
+  Map<String, dynamic>? get internData =>
+      _user?['intern_data'] is Map ? Map<String, dynamic>.from(_user!['intern_data']) : null;
+
+  /// URL foto profil, atau avatar inisial jika belum ada foto.
+  String avatarUrl({String fallbackName = 'Peserta'}) {
+    final photoPath = internData?['photo_path'];
+    if (photoPath != null) return '${ApiConstants.storageUrl}/$photoPath';
+    return 'https://ui-avatars.com/api/?name=${_user?['name'] ?? fallbackName}&background=random';
+  }
 
   bool get isInternActive {
     if (_user == null) return false;
@@ -55,7 +74,6 @@ class AuthProvider extends ChangeNotifier {
       }
     }
 
-
     for (final map in mapsToCheck) {
       if (map.containsKey('status') && map['status'] != null) {
         final strVal = map['status'].toString().trim().toLowerCase();
@@ -75,6 +93,8 @@ class AuthProvider extends ChangeNotifier {
 
     final isLoggedIn = await AppStorage.isLoggedIn();
     if (isLoggedIn) {
+      _token = await AppStorage.getToken();
+
       // Load cached user instantly
       final userJson = await AppStorage.getUser();
       if (userJson != null) {
@@ -94,6 +114,7 @@ class AuthProvider extends ChangeNotifier {
         if (e is DioException && e.response?.statusCode == 401) {
           await AppStorage.clearAll();
           _user = null;
+          _token = null;
         }
       }
     }
@@ -109,6 +130,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       // Step 1: Login and get token
       final loginUser = await _authService.login(email, password);
+      _token = await AppStorage.getToken();
 
       // Step 2: Try to get full profile, but don't fail if this step errors
       try {
@@ -133,11 +155,12 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     await _authService.logout();
     _user = null;
+    _token = null;
     notifyListeners();
   }
 
   Future<void> updateProfile(Map<String, dynamic> data) async {
-    _isLoading = true;
+    _isSaving = true;
     notifyListeners();
 
     try {
@@ -145,13 +168,13 @@ class AuthProvider extends ChangeNotifier {
       // Refresh profile
       _user = await _authService.getProfile();
     } finally {
-      _isLoading = false;
+      _isSaving = false;
       notifyListeners();
     }
   }
 
   Future<void> updatePhoto(FormData formData) async {
-    _isLoading = true;
+    _isSaving = true;
     notifyListeners();
 
     try {
@@ -159,13 +182,14 @@ class AuthProvider extends ChangeNotifier {
       // Refresh profile
       _user = await _authService.getProfile();
     } finally {
-      _isLoading = false;
+      _isSaving = false;
       notifyListeners();
     }
   }
 
   void clearLocalAuth() {
     _user = null;
+    _token = null;
     notifyListeners();
   }
 }

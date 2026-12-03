@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../core/constants.dart';
-import '../../models/sharing_session.dart';
-import '../../shared/theme/app_theme.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-
+import '../../../core/constants.dart';
+import '../../../models/sharing_session.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../providers/sharing_session_provider.dart';
 import 'sharing_session_edit_page.dart';
 
 class SharingSessionDetailPage extends StatefulWidget {
@@ -22,13 +23,10 @@ class SharingSessionDetailPage extends StatefulWidget {
 }
 
 class _SharingSessionDetailPageState extends State<SharingSessionDetailPage> {
-  late SharingSession _session;
-
-  @override
-  void initState() {
-    super.initState();
-    _session = widget.session;
-  }
+  /// Versi terbaru dari provider (ikut berubah setelah diedit), atau data awal
+  /// yang dikirim dari halaman daftar.
+  SharingSession get _session =>
+      context.watch<SharingSessionProvider>().sessionById(widget.sessionId) ?? widget.session;
 
   String _formatDate(String? dateStr) {
     if (dateStr == null) return '-';
@@ -48,19 +46,17 @@ class _SharingSessionDetailPageState extends State<SharingSessionDetailPage> {
     }
   }
 
-  void _navigateToEdit() async {
-    final updatedSession = await Navigator.push<SharingSession>(
+  /// Hasil edit langsung tersimpan di [SharingSessionProvider], jadi halaman
+  /// ini otomatis menampilkan data terbaru.
+  void _navigateToEdit() {
+    final session =
+        context.read<SharingSessionProvider>().sessionById(widget.sessionId) ?? widget.session;
+    Navigator.push<SharingSession>(
       context,
       MaterialPageRoute(
-        builder: (context) => SharingSessionEditPage(session: _session),
+        builder: (context) => SharingSessionEditPage(session: session),
       ),
     );
-
-    if (updatedSession != null) {
-      setState(() {
-        _session = updatedSession;
-      });
-    }
   }
 
   @override

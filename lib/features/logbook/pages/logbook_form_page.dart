@@ -1,13 +1,12 @@
 import 'dart:io';
-import '../../core/constants.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../shared/theme/app_theme.dart';
-import '../../core/storage.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../auth/auth_provider.dart';
-import 'logbook_service.dart';
+import '../../../core/constants.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../providers/logbook_provider.dart';
 
 class LogbookFormPage extends StatefulWidget {
   final Map<String, dynamic>? initialData;
@@ -21,18 +20,14 @@ class LogbookFormPage extends StatefulWidget {
 class _LogbookFormPageState extends State<LogbookFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _activityController = TextEditingController();
-  final _logbookService = LogbookService();
 
   DateTime _selectedDate = DateTime.now();
-  bool _isLoading = false;
   XFile? _photo;
   final ImagePicker _picker = ImagePicker();
-  String? _token;
 
   @override
   void initState() {
     super.initState();
-    _loadToken();
     if (widget.initialData != null) {
       _activityController.text = widget.initialData!['activity'] ?? '';
       final dateStr = widget.initialData!['date'];
@@ -40,11 +35,6 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
         _selectedDate = DateTime.tryParse(dateStr) ?? DateTime.now();
       }
     }
-  }
-
-  Future<void> _loadToken() async {
-    _token = await AppStorage.getToken();
-    if (mounted) setState(() {});
   }
 
   Future<void> _pickImage() async {
@@ -102,27 +92,13 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
     }
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
     try {
-      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      String message;
-      
-      if (widget.initialData != null) {
-        final id = widget.initialData!['id'] as int;
-        await _logbookService.updateLogbook(
-          id,
-          dateStr,
-          _activityController.text,
-          photoPath: _photo?.path,
-        );
-        message = 'Logbook berhasil diperbarui';
-      } else {
-        message = await _logbookService.saveLogbook(
-          dateStr,
-          _activityController.text,
-          photoPath: _photo?.path,
-        );
-      }
+      final message = await context.read<LogbookProvider>().saveLogbook(
+            id: widget.initialData?['id'] as int?,
+            date: DateFormat('yyyy-MM-dd').format(_selectedDate),
+            activity: _activityController.text,
+            photoPath: _photo?.path,
+          );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -144,14 +120,14 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
           ),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final isSaving = context.watch<LogbookProvider>().isSaving;
+    final token = context.watch<AuthProvider>().token;
 
     return Scaffold(
       appBar: AppBar(
@@ -263,7 +239,7 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
                         : null,
                   ),
                   child: _photo == null
-                      ? (widget.initialData?['photo_url'] != null && _token != null
+                      ? (widget.initialData?['photo_url'] != null && token != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(AppRadius.input),
                               child: Image.network(
@@ -271,7 +247,7 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
                                 fit: BoxFit.cover,
                                 width: double.infinity,
                                 height: double.infinity,
-                                headers: {'Authorization': 'Bearer $_token'},
+                                headers: {'Authorization': 'Bearer $token'},
                                 errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, size: 40, color: AppColors.outline),
                               ),
                             )
@@ -297,12 +273,12 @@ class _LogbookFormPageState extends State<LogbookFormPage> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _saveLogbook,
+                  onPressed: isSaving ? null : _saveLogbook,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                   ),
-                  child: _isLoading
+                  child: isSaving
                       ? const SizedBox(
                           height: 24,
                           width: 24,

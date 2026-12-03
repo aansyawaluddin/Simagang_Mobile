@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import '../../core/api_client.dart';
-import '../../core/constants.dart';
-import '../../models/sharing_session.dart';
+import '../../../core/api_client.dart';
+import '../../../core/constants.dart';
+import '../../../models/sharing_session.dart';
 
 class SharingSessionService {
   final Dio _dio = ApiClient.instance;

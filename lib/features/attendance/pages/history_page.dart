@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../shared/theme/app_theme.dart';
-
-import '../auth/auth_provider.dart';
-import 'attendance_service.dart';
 import 'package:intl/intl.dart';
-import '../../core/storage.dart';
-import '../../core/constants.dart';
+import 'package:provider/provider.dart';
+import '../../../core/constants.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../../shared/utils/date_formatter.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../providers/attendance_history_provider.dart';
 
 class HistoryScreen extends StatefulWidget {
   final Function(int)? onNavigate;
@@ -18,59 +17,20 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  int _currentPage = 1;
-  final AttendanceService _attendanceService = AttendanceService();
-  bool _isLoading = true;
-
-  String _formatToWita(dynamic dateString) {
-    if (dateString == null) return '--:-- WITA';
-    try {
-      // Backend (Laravel) timezone is Asia/Makassar (WITA), so all times
-      // in the response are already WITA. However, Laravel's JSON serialization
-      // appends 'Z' (UTC marker) which is incorrect. We strip timezone info
-      // and parse the raw time value as-is to avoid double-offset.
-      String raw = dateString.toString();
-      // Remove trailing 'Z' or timezone offset like '+08:00' to prevent
-      // DateTime.parse from applying UTC/offset conversion
-      raw = raw.replaceAll(RegExp(r'[Zz]$'), '');
-      raw = raw.replaceAll(RegExp(r'[+-]\d{2}:\d{2}$'), '');
-      DateTime dt = DateTime.parse(raw);
-      return DateFormat('HH:mm').format(dt) + ' WITA';
-    } catch (e) {
-      if (dateString.toString().length >= 16) {
-        return dateString.toString().substring(11, 16) + ' WITA';
-      }
-      return '--:-- WITA';
-    }
-  }
-
-  List<dynamic> _records = [];
-  Map<String, dynamic> _meta = {};
-  Map<String, dynamic> _historySummary = {};
-  String? _token;
-
   @override
   void initState() {
     super.initState();
-    _fetchTokenAndHistory();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchHistory());
   }
 
-  Future<void> _fetchTokenAndHistory() async {
-    _token = await AppStorage.getToken();
-    await _fetchHistory();
-  }
-
-  Future<void> _fetchHistory() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
+  /// Muat halaman [page] (default: halaman aktif) dan tampilkan error bila gagal.
+  Future<void> _fetchHistory({int? page}) async {
     try {
-      final response = await _attendanceService.getHistory(page: _currentPage);
-      if (mounted) {
-        setState(() {
-          _records = response['data'] ?? [];
-          _meta = response['meta'] ?? {};
-          _historySummary = response['summary'] ?? {};
-        });
+      final provider = context.read<AttendanceHistoryProvider>();
+      if (page != null && page != provider.currentPage) {
+        await provider.goToPage(page);
+      } else {
+        await provider.fetchHistory(page: page);
       }
     } catch (e) {
       if (mounted) {
@@ -78,8 +38,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text('Gagal memuat history: $e')));
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -87,6 +45,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
+    final auth = context.watch<AuthProvider>();
+    final history = context.watch<AttendanceHistoryProvider>();
+    final records = history.records;
+    final historySummary = history.summary;
+    final currentPage = history.currentPage;
+    final token = auth.token;
 
     const double containerMargin = 20.0;
     const double stackMd = 16.0;
@@ -125,11 +89,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.surfaceDim, width: 2),
                   image: DecorationImage(
-                    image: NetworkImage(
-                      context.watch<AuthProvider>().user?['intern_data']?['photo_path'] != null
-                        ? '${ApiConstants.storageUrl}/${context.watch<AuthProvider>().user!['intern_data']['photo_path']}'
-                        : 'https://ui-avatars.com/api/?name=${context.watch<AuthProvider>().user?['name'] ?? 'Peserta'}&background=random',
-                    ),
+                    image: NetworkImage(auth.avatarUrl()),
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -144,8 +104,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
           return RefreshIndicator(
             onRefresh: () async {
-              _currentPage = 1;
-              await _fetchTokenAndHistory();
+              await _fetchHistory(page: 1);
             },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
@@ -188,7 +147,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       borderColor: AppColors.secondary,
                       iconColor: AppColors.secondary,
                       icon: Icons.event_available,
-                      value: _historySummary['hadir']?.toString() ?? '-',
+                      value: historySummary['hadir']?.toString() ?? '-',
                       label: 'Hadir',
                     ),
                     _buildBentoItem(
@@ -196,7 +155,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       borderColor: AppColors.tertiary,
                       iconColor: AppColors.tertiary,
                       icon: Icons.medical_services,
-                      value: _historySummary['sakit']?.toString() ?? '-',
+                      value: historySummary['sakit']?.toString() ?? '-',
                       label: 'Sakit',
                     ),
                     _buildBentoItem(
@@ -204,7 +163,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       borderColor: Colors.orange,
                       iconColor: Colors.orange,
                       icon: Icons.assignment_late,
-                      value: _historySummary['izin']?.toString() ?? '-',
+                      value: historySummary['izin']?.toString() ?? '-',
                       label: 'Izin',
                     ),
                     _buildBentoItem(
@@ -212,7 +171,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       borderColor: AppColors.error,
                       iconColor: AppColors.error,
                       icon: Icons.event_busy,
-                      value: _historySummary['alfa']?.toString() ?? '-',
+                      value: historySummary['alfa']?.toString() ?? '-',
                       label: 'Alfa',
                     ),
                   ],
@@ -282,13 +241,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ListView.separated(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _records.length,
+                        itemCount: records.length,
                         separatorBuilder: (context, index) => const Divider(
                           height: 1,
                           color: AppColors.surfaceContainerLow,
                         ),
                         itemBuilder: (context, index) {
-                          final record = _records[index];
+                          final record = records[index];
                           final dateStr = record['date'] ?? '';
                           final dateObj = DateTime.tryParse(dateStr);
                           final displayDate = dateObj != null
@@ -299,8 +258,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               : dateStr;
                           final status = (record['status'] as String? ?? 'Alfa')
                               .toUpperCase();
-                          final checkIn = _formatToWita(record['check_in']);
-                          final checkOut = _formatToWita(record['check_out']);
+                          final checkIn = formatToWita(record['check_in']);
+                          final checkOut = formatToWita(record['check_out']);
                           final photoCheckIn = record['photo_path'];
                           final photoCheckOut = record['photo_checkout'];
 
@@ -413,7 +372,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                         _buildPhotoThumbnail(
                                           photoCheckIn,
                                           'In',
-                                          _token,
+                                          token,
                                         ),
                                       if (photoCheckIn != null &&
                                           photoCheckOut != null)
@@ -422,7 +381,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                         _buildPhotoThumbnail(
                                           photoCheckOut,
                                           'Out',
-                                          _token,
+                                          token,
                                         ),
                                     ],
                                   ),
@@ -448,33 +407,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             Row(
                               children: [
                                 _buildPageArrow(Icons.chevron_left, () {
-                                  if (_currentPage > 1) {
-                                    setState(() => _currentPage--);
-                                    _fetchHistory();
+                                  if (currentPage > 1) {
+                                    _fetchHistory(page: currentPage - 1);
                                   }
                                 }),
                                 const SizedBox(width: 4),
                                 Builder(
                                   builder: (context) {
-                                    final lastPage = (_meta['last_page'] as int?) ?? 1;
+                                    final lastPage = history.lastPage;
                                     List<Widget> buttons = [];
                                     for (int i = 1; i <= lastPage; i++) {
-                                      if (i == 1 || i == lastPage || (i >= _currentPage - 1 && i <= _currentPage + 1)) {
+                                      if (i == 1 || i == lastPage || (i >= currentPage - 1 && i <= currentPage + 1)) {
                                         buttons.add(
                                           GestureDetector(
                                             onTap: () {
-                                              if (_currentPage != i) {
-                                                setState(() => _currentPage = i);
-                                                _fetchHistory();
+                                              if (currentPage != i) {
+                                                _fetchHistory(page: i);
                                               }
                                             },
                                             child: Padding(
                                               padding: const EdgeInsets.only(right: 4),
-                                              child: _buildPageNumButton('$i', _currentPage == i),
+                                              child: _buildPageNumButton('$i', currentPage == i),
                                             ),
                                           ),
                                         );
-                                      } else if (i == _currentPage - 2 || i == _currentPage + 2) {
+                                      } else if (i == currentPage - 2 || i == currentPage + 2) {
                                         buttons.add(
                                           const Padding(
                                             padding: EdgeInsets.only(right: 4, left: 4),
@@ -487,10 +444,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   },
                                 ),
                                 _buildPageArrow(Icons.chevron_right, () {
-                                  final lastPage = (_meta['last_page'] as int?) ?? 1;
-                                  if (_currentPage < lastPage) {
-                                    setState(() => _currentPage++);
-                                    _fetchHistory();
+                                  final lastPage = history.lastPage;
+                                  if (currentPage < lastPage) {
+                                    _fetchHistory(page: currentPage + 1);
                                   }
                                 }),
                               ],
@@ -589,32 +545,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-
-  Widget _buildStatusBadge(String status) {
-    Color bg = AppColors.secondary.withOpacity(0.1);
-    Color fg = AppColors.secondary;
-    if (status.toUpperCase() == 'IZIN') {
-      bg = AppColors.primary.withOpacity(0.1);
-      fg = AppColors.primary;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(9999),
-      ),
-      child: Text(
-        status.toUpperCase(),
-        style: TextStyle(
-          color: fg,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1.0,
-        ),
       ),
     );
   }

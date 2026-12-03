@@ -1,20 +1,16 @@
-import 'package:intl/intl.dart';
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../core/storage.dart';
-import '../../shared/theme/app_theme.dart';
-
-import '../micro_skill/micro_skill_page.dart';
-import 'attendance_service.dart';
-import '../../core/notification_service.dart';
+import '../../../core/constants.dart';
+import '../../../models/sharing_session.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../../shared/utils/date_formatter.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../micro_skill/pages/micro_skill_page.dart';
+import '../../sharing_session/pages/sharing_session_edit_page.dart';
+import '../../sharing_session/providers/sharing_session_provider.dart';
+import '../providers/attendance_provider.dart';
 import 'history_page.dart';
-import '../auth/auth_provider.dart';
-import '../../core/constants.dart';
-import '../../core/home_widget_service.dart';
-import '../../models/sharing_session.dart';
-import '../sharing_session/sharing_session_service.dart';
-import '../sharing_session/sharing_session_edit_page.dart';
 
 class DashboardScreen extends StatefulWidget {
   final Function(int)? onNavigate;
@@ -26,99 +22,39 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final AttendanceService _attendanceService = AttendanceService();
-  final SharingSessionService _sharingSessionService = SharingSessionService();
-  bool _isLoading = false;
-  bool _hasError = false;
-  Map<String, dynamic>? _todayData;
-  Map<String, dynamic> _historySummary = {};
-  SharingSession? _alertSession;
+  /// Modal peringatan narasumber cukup muncul sekali per sesi aplikasi.
   bool _hasShownSharingAlertModal = false;
-
-  String _formatToWita(dynamic dateString) {
-    if (dateString == null) return '--:-- WITA';
-    try {
-      // Backend (Laravel) timezone is Asia/Makassar (WITA), so all times
-      // in the response are already WITA. However, Laravel's JSON serialization
-      // appends 'Z' (UTC marker) which is incorrect. We strip timezone info
-      // and parse the raw time value as-is to avoid double-offset.
-      String raw = dateString.toString();
-      // Remove trailing 'Z' or timezone offset like '+08:00' to prevent
-      // DateTime.parse from applying UTC/offset conversion
-      raw = raw.replaceAll(RegExp(r'[Zz]$'), '');
-      raw = raw.replaceAll(RegExp(r'[+-]\d{2}:\d{2}$'), '');
-      DateTime dt = DateTime.parse(raw);
-      return DateFormat('HH:mm').format(dt) + ' WITA';
-    } catch (e) {
-      if (dateString.toString().length >= 16) {
-        return dateString.toString().substring(11, 16) + ' WITA';
-      }
-      return '--:-- WITA';
-    }
-  }
-
-  String? _token;
 
   @override
   void initState() {
     super.initState();
-    _loadTodayAttendance();
-    _checkSharingSessionAlert();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadTodayAttendance();
+      _checkSharingSessionAlert();
+    });
+  }
+
+  Future<void> _loadTodayAttendance() {
+    return context.read<AttendanceProvider>().loadTodayAttendance();
   }
 
   Future<void> _checkSharingSessionAlert() async {
+    final sharing = context.read<SharingSessionProvider>();
     try {
-      final sessions = await _sharingSessionService.getSharingSessions();
-      final today = DateTime.now();
-      final todayOnly = DateTime(today.year, today.month, today.day);
-
-      SharingSession? foundSession;
-      for (final session in sessions) {
-        if (session.isSpeaker) {
-          DateTime? sDate;
-          try {
-            if (session.sessionDate != null) {
-              sDate = DateTime.parse(
-                session.sessionDate!.replaceAll(RegExp(r'[Zz]$'), ''),
-              );
-            }
-          } catch (_) {}
-
-          if (sDate != null) {
-            final sessionDateOnly = DateTime(sDate.year, sDate.month, sDate.day);
-            if (!sessionDateOnly.isBefore(todayOnly)) {
-              final isMaterialEmpty =
-                  (session.title == null ||
-                      session.title!.trim().isEmpty ||
-                      session.title == 'Materi Belum Diisi') ||
-                  (session.description == null ||
-                      session.description!.trim().isEmpty) ||
-                  session.materialStatus != 'lengkap';
-              if (isMaterialEmpty) {
-                foundSession = session;
-                break;
-              }
-            }
-          }
-        }
-      }
-
-      if (mounted) {
-        setState(() {
-          _alertSession = foundSession;
-        });
-
-        if (foundSession != null && !_hasShownSharingAlertModal) {
-          _hasShownSharingAlertModal = true;
-          Future.delayed(const Duration(milliseconds: 700), () {
-            if (mounted && _alertSession != null) {
-              _showSharingAlertModal(context, _alertSession!);
-            }
-          });
-        }
-      }
+      await sharing.fetchSessions();
     } catch (e) {
       // Abaikan jika gagal memuat sharing session untuk alert
+      return;
+    }
+
+    final alertSession = sharing.incompleteSpeakerSession;
+    if (mounted && alertSession != null && !_hasShownSharingAlertModal) {
+      _hasShownSharingAlertModal = true;
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (!mounted) return;
+        final session = context.read<SharingSessionProvider>().incompleteSpeakerSession;
+        if (session != null) _showSharingAlertModal(context, session);
+      });
     }
   }
 
@@ -396,59 +332,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Future<void> _loadTodayAttendance() async {
-    if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _hasError = false;
-    });
-    try {
-      _token = await AppStorage.getToken();
-      final data = await _attendanceService.getTodayAttendance();
-      try {
-        final historyData = await _attendanceService.getHistory(page: 1);
-        _historySummary = historyData['summary'] ?? {};
-      } catch (_) {}
-      
-      if (mounted) setState(() => _todayData = data);
-      
-      // Update Home Screen Widget
-      try {
-        final hasCheckedIn = data['data'] != null && data['data']['check_in'] != null;
-        final hasCheckedOut = data['data'] != null && data['data']['check_out'] != null;
-        final isHoliday = data['is_holiday'] == true;
-        final checkInTime = hasCheckedIn ? _formatToWita(data['data']['check_in']) : null;
-        final checkOutTime = hasCheckedOut ? _formatToWita(data['data']['check_out']) : null;
-        
-        await HomeWidgetService.updateWidget(
-          hasCheckedIn: hasCheckedIn,
-          hasCheckedOut: hasCheckedOut,
-          isHoliday: isHoliday,
-          checkInTime: checkInTime,
-          checkOutTime: checkOutTime,
-        );
-      } catch (e) {
-        // Abaikan jika widget gagal diupdate
-      }
-      
-      // Mengelola notifikasi
-      try {
-        final hasCheckedIn = data['data'] != null && data['data']['check_in'] != null;
-        if (!hasCheckedIn) {
-          await NotificationService.scheduleDailyCheckInReminder();
-        } else {
-          await NotificationService.cancelCheckInReminder();
-        }
-      } catch (e) {
-        // Notifikasi gagal tidak menghalangi fungsi utama
-      }
-    } catch (e) {
-      if (mounted) setState(() => _hasError = true);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   Future<void> _handleCheckInOut(bool isCheckIn, {String? status, String? note}) async {
     if (!context.read<AuthProvider>().isInternActive) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -459,12 +342,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
       return;
     }
-    setState(() => _isLoading = true);
+    final attendance = context.read<AttendanceProvider>();
     try {
       if (isCheckIn) {
-        await _attendanceService.checkIn(status: status ?? 'hadir', note: note);
+        await attendance.checkIn(status: status ?? 'hadir', note: note);
       } else {
-        await _attendanceService.checkOut();
+        await attendance.checkOut();
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -476,7 +359,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       }
-      await _loadTodayAttendance();
+      // Data hari ini dimuat ulang oleh AttendanceProvider setelah absen.
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -486,8 +369,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -592,7 +473,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
 
-    final isActive = context.watch<AuthProvider>().isInternActive;
+    final auth = context.watch<AuthProvider>();
+    final attendance = context.watch<AttendanceProvider>();
+    final alertSession = context.watch<SharingSessionProvider>().incompleteSpeakerSession;
+    final isActive = auth.isInternActive;
+    final todayData = attendance.todayData;
+    final historySummary = attendance.historySummary;
+    final isLoading = attendance.isLoading;
+    final hasError = attendance.hasError;
+    final token = auth.token;
 
     // Margins from Stitch Design System
     const double containerMargin = 20.0;
@@ -630,14 +519,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.surfaceDim, width: 2),
                   image: DecorationImage(
-                    image: NetworkImage(
-                      context
-                                  .watch<AuthProvider>()
-                                  .user?['intern_data']?['photo_path'] !=
-                              null
-                          ? '${ApiConstants.storageUrl}/${context.watch<AuthProvider>().user!['intern_data']['photo_path']}'
-                          : 'https://ui-avatars.com/api/?name=${context.watch<AuthProvider>().user?['name'] ?? 'Peserta'}&background=random',
-                    ),
+                    image: NetworkImage(auth.avatarUrl()),
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -694,33 +576,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                               const SizedBox(height: 4),
                               Text(
-                                context.watch<AuthProvider>().user?['name'] ??
+                                auth.user?['name'] ??
                                     'Peserta',
                                 style: textTheme.titleLarge,
                               ),
                               const SizedBox(height: 4),
 
                               Text(
-                                '${context.watch<AuthProvider>().user?['intern_data']?['education_level'] ?? 'Tingkat Pendidikan'} • ${context.watch<AuthProvider>().user?['intern_data']?['institution'] ?? 'Belum ada institusi'}',
+                                '${auth.user?['intern_data']?['education_level'] ?? 'Tingkat Pendidikan'} • ${auth.user?['intern_data']?['institution'] ?? 'Belum ada institusi'}',
                                 style: textTheme.labelMedium?.copyWith(
                                   color: AppColors.outlineVariant,
                                 ),
                               ),
-                              if (context.watch<AuthProvider>().user?['intern_data']?['major'] != null || context.watch<AuthProvider>().user?['intern_data']?['student_id'] != null) ...[
+                              if (auth.user?['intern_data']?['major'] != null || auth.user?['intern_data']?['student_id'] != null) ...[
                                 const SizedBox(height: 2),
                                 Text(
                                   [
-                                    if (context.watch<AuthProvider>().user?['intern_data']?['major'] != null)
-                                      context.watch<AuthProvider>().user!['intern_data']['major'],
-                                    if (context.watch<AuthProvider>().user?['intern_data']?['student_id'] != null)
-                                      'NIM/NIS: ${context.watch<AuthProvider>().user!['intern_data']['student_id']}'
+                                    if (auth.user?['intern_data']?['major'] != null)
+                                      auth.user!['intern_data']['major'],
+                                    if (auth.user?['intern_data']?['student_id'] != null)
+                                      'NIM/NIS: ${auth.user!['intern_data']['student_id']}'
                                   ].join(' • '),
                                   style: textTheme.labelSmall?.copyWith(
                                     color: AppColors.outline,
                                   ),
                                 ),
                               ],
-                              if (context.watch<AuthProvider>().user?['intern_data']?['start_date'] != null && context.watch<AuthProvider>().user?['intern_data']?['end_date'] != null) ...[
+                              if (auth.user?['intern_data']?['start_date'] != null && auth.user?['intern_data']?['end_date'] != null) ...[
 
                                 const SizedBox(height: 6),
                                 Container(
@@ -734,7 +616,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     children: [
                                       Flexible(
                                         child: Text(
-                                          'Periode: ${DateFormat('dd MMM yyyy', 'id').format(DateTime.parse(context.watch<AuthProvider>().user!['intern_data']['start_date']))} - ${DateFormat('dd MMM yyyy', 'id').format(DateTime.parse(context.watch<AuthProvider>().user!['intern_data']['end_date']))}',
+                                          'Periode: ${DateFormat('dd MMM yyyy', 'id').format(DateTime.parse(auth.user!['intern_data']['start_date']))} - ${DateFormat('dd MMM yyyy', 'id').format(DateTime.parse(auth.user!['intern_data']['end_date']))}',
                                           style: textTheme.labelSmall?.copyWith(
                                             color: AppColors.primary,
                                             fontWeight: FontWeight.bold,
@@ -753,9 +635,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: Image.network(
-                            context.watch<AuthProvider>().user?['intern_data']?['photo_path'] != null
-                                ? '${ApiConstants.storageUrl}/${context.watch<AuthProvider>().user!['intern_data']['photo_path']}'
-                                : 'https://ui-avatars.com/api/?name=${context.watch<AuthProvider>().user?['name'] ?? 'Peserta'}&background=random',
+                            auth.avatarUrl(),
                             width: 90,
                             height: 120,
                             fit: BoxFit.cover,
@@ -767,13 +647,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: stackLg),
 
                   // Sharing Session Alert for Intern Presenter (if any)
-                  if (_alertSession != null) ...[
-                    _buildSharingSessionAlertCard(textTheme, _alertSession!),
+                  if (alertSession != null) ...[
+                    _buildSharingSessionAlertCard(textTheme, alertSession),
                     const SizedBox(height: stackLg),
                   ],
 
                   // Attendance Status Card or Error State
-                  if (_hasError)
+                  if (hasError)
                     Container(
                       padding: const EdgeInsets.all(stackLg),
                       width: double.infinity,
@@ -805,8 +685,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
-                            onPressed: _isLoading ? null : _loadTodayAttendance,
-                            icon: _isLoading
+                            onPressed: isLoading ? null : _loadTodayAttendance,
+                            icon: isLoading
                                 ? const SizedBox(
                                     width: 16,
                                     height: 16,
@@ -865,14 +745,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      _todayData != null &&
-                                              _todayData!['server_time'] != null
+                                      todayData != null &&
+                                              todayData['server_time'] != null
                                           ? DateFormat(
                                               'EEEE, dd MMM yyyy',
                                               'id',
                                             ).format(
                                               DateTime.parse(
-                                                _todayData!['server_time'],
+                                                todayData['server_time'],
                                               ),
                                             )
                                           : DateFormat(
@@ -895,25 +775,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: _todayData?['is_holiday'] == true
+                                  color: todayData?['is_holiday'] == true
                                       ? Colors.orange.withOpacity(0.1)
-                                      : _todayData?['data'] != null
+                                      : todayData?['data'] != null
                                           ? Colors.green.withOpacity(0.1)
                                           : Colors.red.withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(9999),
                                 ),
                                 child: Text(
-                                  _todayData?['is_holiday'] == true
+                                  todayData?['is_holiday'] == true
                                       ? 'HARI LIBUR'
-                                      : _todayData?['data'] != null
-                                          ? (_todayData!['data']['status']
+                                      : todayData?['data'] != null
+                                          ? (todayData!['data']['status']
                                                     as String)
                                                 .toUpperCase()
                                           : 'BELUM ABSEN',
                                   style: TextStyle(
-                                    color: _todayData?['is_holiday'] == true
+                                    color: todayData?['is_holiday'] == true
                                         ? Colors.orange
-                                        : _todayData?['data'] != null
+                                        : todayData?['data'] != null
                                             ? Colors.green
                                             : Colors.red,
                                     fontSize: 10,
@@ -952,8 +832,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       SizedBox(height: 4),
                                       Text(
-                                        _formatToWita(
-                                          _todayData?['data']?['check_in'],
+                                        formatToWita(
+                                          todayData?['data']?['check_in'],
                                         ),
                                         style: TextStyle(
                                           color: Colors.white,
@@ -991,8 +871,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       SizedBox(height: 4),
                                       Text(
-                                        _formatToWita(
-                                          _todayData?['data']?['check_out'],
+                                        formatToWita(
+                                          todayData?['data']?['check_out'],
                                         ),
                                         style: TextStyle(
                                           color: Colors.white,
@@ -1007,12 +887,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ],
                           ),
                           const SizedBox(height: stackLg),
-                          if (_todayData?['data']?['photo_path'] != null ||
-                              _todayData?['data']?['photo_checkout'] !=
+                          if (todayData?['data']?['photo_path'] != null ||
+                              todayData?['data']?['photo_checkout'] !=
                                   null) ...[
                             Row(
                               children: [
-                                if (_todayData?['data']?['photo_path'] != null)
+                                if (todayData?['data']?['photo_path'] != null)
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -1041,11 +921,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             ),
                                             image: DecorationImage(
                                               image: NetworkImage(
-                                                '${ApiConstants.baseUrl}/attendance/photo/${_todayData!['data']['photo_path'].split('/').last}',
-                                                headers: _token != null
+                                                '${ApiConstants.baseUrl}/attendance/photo/${todayData!['data']['photo_path'].split('/').last}',
+                                                headers: token != null
                                                     ? {
                                                         'Authorization':
-                                                            'Bearer $_token',
+                                                            'Bearer $token',
                                                       }
                                                     : null,
                                               ),
@@ -1056,12 +936,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ],
                                     ),
                                   ),
-                                if (_todayData?['data']?['photo_path'] !=
+                                if (todayData?['data']?['photo_path'] !=
                                         null &&
-                                    _todayData?['data']?['photo_checkout'] !=
+                                    todayData?['data']?['photo_checkout'] !=
                                         null)
                                   const SizedBox(width: 16),
-                                if (_todayData?['data']?['photo_checkout'] !=
+                                if (todayData?['data']?['photo_checkout'] !=
                                     null)
                                   Expanded(
                                     child: Column(
@@ -1091,11 +971,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             ),
                                             image: DecorationImage(
                                               image: NetworkImage(
-                                                '${ApiConstants.baseUrl}/attendance/photo/${_todayData!['data']['photo_checkout'].split('/').last}',
-                                                headers: _token != null
+                                                '${ApiConstants.baseUrl}/attendance/photo/${todayData!['data']['photo_checkout'].split('/').last}',
+                                                headers: token != null
                                                     ? {
                                                         'Authorization':
-                                                            'Bearer $_token',
+                                                            'Bearer $token',
                                                       }
                                                     : null,
                                               ),
@@ -1116,20 +996,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ElevatedButton.styleFrom(
                                   backgroundColor: !isActive
                                       ? const Color(0xFFDC2626)
-                                      : (_todayData?['is_holiday'] == true
+                                      : (todayData?['is_holiday'] == true
                                           ? const Color(0xFFF59E0B)
                                           : AppColors.surfaceContainerLowest),
                                   foregroundColor: !isActive ||
-                                          _todayData?['is_holiday'] == true
+                                          todayData?['is_holiday'] == true
                                       ? Colors.white
                                       : AppColors.primary,
                                   elevation: !isActive ||
-                                          _todayData?['is_holiday'] == true
+                                          todayData?['is_holiday'] == true
                                       ? 3
                                       : 0,
                                   shadowColor: !isActive
                                       ? const Color(0xFFDC2626).withOpacity(0.4)
-                                      : (_todayData?['is_holiday'] == true
+                                      : (todayData?['is_holiday'] == true
                                           ? const Color(0xFFF59E0B)
                                               .withOpacity(0.4)
                                           : null),
@@ -1146,7 +1026,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             color: Color(0xFFEF4444),
                                             width: 1.2,
                                           )
-                                        : (_todayData?['is_holiday'] == true
+                                        : (todayData?['is_holiday'] == true
                                             ? const BorderSide(
                                                 color: Color(0xFFFBBF24),
                                                 width: 1.2,
@@ -1154,7 +1034,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             : BorderSide.none),
                                   ),
                                 ).buildElevatedButton(
-                                  onPressed: _isLoading
+                                  onPressed: isLoading
                                       ? () {}
                                       : (!isActive
                                           ? () {
@@ -1165,7 +1045,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                         'Anda sudah tidak aktif sebagai peserta magang.')),
                                               );
                                             }
-                                          : (_todayData?['is_holiday'] == true
+                                          : (todayData?['is_holiday'] == true
                                               ? () {
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
@@ -1176,11 +1056,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                 }
                                               : () {
                                                   bool hasCheckedIn =
-                                                      _todayData?['data']
+                                                      todayData?['data']
                                                               ?['check_in'] !=
                                                           null;
                                                   bool hasCheckedOut =
-                                                      _todayData?['data']
+                                                      todayData?['data']
                                                               ?['check_out'] !=
                                                           null;
 
@@ -1193,7 +1073,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      if (_isLoading)
+                                      if (isLoading)
                                         const SizedBox(
                                           width: 20,
                                           height: 20,
@@ -1202,11 +1082,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           ),
                                         )
                                       else ...[
-                                        if (_todayData?['is_holiday'] != true) ...[
+                                        if (todayData?['is_holiday'] != true) ...[
                                           Icon(
                                             !isActive
                                                 ? Icons.block
-                                                : (_todayData?['data']?['check_in'] ==
+                                                : (todayData?['data']?['check_in'] ==
                                                         null
                                                     ? Icons.login
                                                     : Icons.logout),
@@ -1219,37 +1099,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           child: Text(
                                             !isActive
                                                 ? 'Anda Sudah Tidak Aktif Sebagai Peserta Magang'
-                                                : (_todayData?['is_holiday'] ==
+                                                : (todayData?['is_holiday'] ==
                                                         true
                                                     ? 'Hari Libur'
-                                                    : (_todayData?['data']?['check_in'] ==
+                                                    : (todayData?['data']?['check_in'] ==
                                                             null
                                                         ? 'Check In Sekarang'
-                                                        : (_todayData?['data']?['check_out'] ==
+                                                        : (todayData?['data']?['check_out'] ==
                                                                 null
                                                             ? 'Check Out'
                                                             : 'Sudah Selesai'))),
                                             textAlign: TextAlign.center,
                                             style: TextStyle(
                                               fontWeight: !isActive ||
-                                                      _todayData?['is_holiday'] ==
+                                                      todayData?['is_holiday'] ==
                                                           true
                                                   ? FontWeight.w700
                                                   : FontWeight.bold,
                                               fontSize:
                                                   !isActive ? 13.5 : 16,
                                               letterSpacing: !isActive ||
-                                                      _todayData?['is_holiday'] ==
+                                                      todayData?['is_holiday'] ==
                                                           true
                                                   ? 0.3
                                                   : 0.0,
                                               height: !isActive ||
-                                                      _todayData?['is_holiday'] ==
+                                                      todayData?['is_holiday'] ==
                                                           true
                                                   ? 1.3
                                                   : 1.2,
                                               color: !isActive ||
-                                                      _todayData?['is_holiday'] ==
+                                                      todayData?['is_holiday'] ==
                                                           true
                                                   ? Colors.white
                                                   : null,
@@ -1282,7 +1162,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         borderColor: AppColors.secondary,
                         iconColor: AppColors.secondary,
                         icon: Icons.event_available,
-                        value: _historySummary['hadir']?.toString() ?? context.watch<AuthProvider>().user?['summary']?['hadir']?.toString() ?? '-',
+                        value: historySummary['hadir']?.toString() ?? auth.user?['summary']?['hadir']?.toString() ?? '-',
                         label: 'Hadir',
                       ),
                       _buildBentoItem(
@@ -1290,7 +1170,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         borderColor: AppColors.tertiary,
                         iconColor: AppColors.tertiary,
                         icon: Icons.medical_services,
-                        value: _historySummary['sakit']?.toString() ?? context.watch<AuthProvider>().user?['summary']?['sakit']?.toString() ?? '-',
+                        value: historySummary['sakit']?.toString() ?? auth.user?['summary']?['sakit']?.toString() ?? '-',
                         label: 'Sakit',
                       ),
                       _buildBentoItem(
@@ -1298,7 +1178,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         borderColor: Colors.orange,
                         iconColor: Colors.orange,
                         icon: Icons.assignment_late,
-                        value: _historySummary['izin']?.toString() ?? context.watch<AuthProvider>().user?['summary']?['izin']?.toString() ?? '-',
+                        value: historySummary['izin']?.toString() ?? auth.user?['summary']?['izin']?.toString() ?? '-',
                         label: 'Izin',
                       ),
                       _buildBentoItem(
@@ -1307,8 +1187,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         iconColor: AppColors.primary,
                         icon: Icons.assignment,
                         value:
-                            context
-                                .watch<AuthProvider>()
+                            auth
                                 .user?['summary']?['logbook']
                                 ?.toString() ??
                             '-',
@@ -1320,8 +1199,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         iconColor: const Color(0xFF005236),
                         icon: Icons.psychology,
                         value:
-                            context
-                                .watch<AuthProvider>()
+                            auth
                                 .user?['summary']?['micro_skill']
                                 ?.toString() ??
                             '-',
@@ -1340,9 +1218,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         borderColor: AppColors.error,
                         iconColor: AppColors.error,
                         icon: Icons.event_busy,
-                        value: _historySummary['alfa']?.toString() ?? 
-                            (context.watch<AuthProvider>().user?['summary']?['alfa'] ?? 
-                             context.watch<AuthProvider>().user?['summary']?['alpha'])?.toString() ?? '-',
+                        value: historySummary['alfa']?.toString() ?? 
+                            (auth.user?['summary']?['alfa'] ?? 
+                             auth.user?['summary']?['alpha'])?.toString() ?? '-',
                         label: 'Alfa',
                       ),
                     ],

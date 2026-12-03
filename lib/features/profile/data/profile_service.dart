@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
-import '../../core/api_client.dart';
-import '../../core/constants.dart';
+import '../../../core/api_client.dart';
+import '../../../core/constants.dart';
 
 class ProfileService {
   final Dio _dio = ApiClient.instance;

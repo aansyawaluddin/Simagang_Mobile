@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:provider/provider.dart';
 import '../main.dart';
-import '../features/auth/auth_provider.dart';
+import '../features/auth/providers/auth_provider.dart';
 import 'storage.dart';
 import 'constants.dart';
 

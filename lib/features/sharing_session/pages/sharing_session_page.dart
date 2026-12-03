@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../models/sharing_session.dart';
-import '../../shared/theme/app_theme.dart';
-import 'sharing_session_service.dart';
-import 'sharing_session_detail_page.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../../../models/sharing_session.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../providers/sharing_session_provider.dart';
+import 'sharing_session_detail_page.dart';
 
 class SharingSessionPage extends StatefulWidget {
   const SharingSessionPage({super.key});
@@ -13,40 +14,17 @@ class SharingSessionPage extends StatefulWidget {
 }
 
 class _SharingSessionPageState extends State<SharingSessionPage> {
-  final SharingSessionService _service = SharingSessionService();
-  List<SharingSession> _sessions = [];
-  bool _isLoading = true;
-  String? _error;
-
-  // Pagination state (2 minggu per halaman)
-  int _currentPage = 1;
-  static const int _weeksPerPage = 2;
-
   @override
   void initState() {
     super.initState();
-    _fetchSessions();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchSessions());
   }
 
+  /// Error sudah disimpan di provider dan ditampilkan di layar.
   Future<void> _fetchSessions() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
     try {
-      final sessions = await _service.getSharingSessions();
-      setState(() {
-        _sessions = sessions;
-        _isLoading = false;
-        _currentPage = 1;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _isLoading = false;
-      });
-    }
+      await context.read<SharingSessionProvider>().fetchSessions();
+    } catch (_) {}
   }
 
   String _formatDate(String? dateStr) {
@@ -57,41 +35,6 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
     } catch (e) {
       return dateStr;
     }
-  }
-
-  Map<DateTime, List<SharingSession>> _groupSessionsByWeek(
-      List<SharingSession> sessions) {
-    final Map<DateTime, List<SharingSession>> groups = {};
-    for (final session in sessions) {
-      DateTime date;
-      try {
-        date = session.sessionDate != null
-            ? DateTime.parse(session.sessionDate!)
-            : DateTime.now();
-      } catch (_) {
-        date = DateTime.now();
-      }
-      final monday = DateTime(date.year, date.month, date.day)
-          .subtract(Duration(days: date.weekday - 1));
-      if (!groups.containsKey(monday)) {
-        groups[monday] = [];
-      }
-      groups[monday]!.add(session);
-    }
-
-    final sortedKeys = groups.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
-
-    final Map<DateTime, List<SharingSession>> sortedGroups = {};
-    for (final key in sortedKeys) {
-      groups[key]!.sort((a, b) {
-        final dateA = a.sessionDate ?? '';
-        final dateB = b.sessionDate ?? '';
-        return dateA.compareTo(dateB);
-      });
-      sortedGroups[key] = groups[key]!;
-    }
-    return sortedGroups;
   }
 
   String _getWeekTitle(DateTime monday) {
@@ -122,22 +65,10 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final groupedSessions = _groupSessionsByWeek(_sessions);
-    final allWeekKeys = groupedSessions.keys.toList();
-    final int totalWeeks = allWeekKeys.length;
-    final int lastPage =
-        totalWeeks > 0 ? (totalWeeks / _weeksPerPage).ceil() : 1;
-
-    if (_currentPage > lastPage && lastPage > 0) {
-      _currentPage = lastPage;
-    }
-
-    final int startIndex = (_currentPage - 1) * _weeksPerPage;
-    final int endIndex = (startIndex + _weeksPerPage).clamp(0, totalWeeks);
-    final pageWeekKeys = allWeekKeys.sublist(
-      startIndex.clamp(0, totalWeeks),
-      endIndex,
-    );
+    final provider = context.watch<SharingSessionProvider>();
+    final groupedSessions = provider.groupedByWeek;
+    final pageWeekKeys = provider.pageWeekKeys;
+    final lastPage = provider.lastPage;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -158,15 +89,15 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
           ),
         ],
       ),
-      body: _isLoading
+      body: provider.isLoading || !provider.hasLoaded
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
+          : provider.error != null
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        _error!,
+                        provider.error!,
                         style: const TextStyle(color: AppColors.error),
                         textAlign: TextAlign.center,
                       ),
@@ -178,7 +109,7 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
                     ],
                   ),
                 )
-              : _sessions.isEmpty
+              : provider.sessions.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -247,6 +178,8 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
   }
 
   Widget _buildPaginationBar(int lastPage) {
+    final provider = context.read<SharingSessionProvider>();
+    final currentPage = provider.currentPage;
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: 12,
@@ -271,7 +204,7 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'Halaman $_currentPage dari $lastPage',
+            'Halaman $currentPage dari $lastPage',
             style: const TextStyle(
               fontSize: 12.5,
               color: AppColors.outline,
@@ -280,9 +213,9 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
           ),
           Row(
             children: [
-              _buildPageArrow(Icons.chevron_left_rounded, _currentPage > 1, () {
-                if (_currentPage > 1) {
-                  setState(() => _currentPage--);
+              _buildPageArrow(Icons.chevron_left_rounded, currentPage > 1, () {
+                if (currentPage > 1) {
+                  provider.goToPage(currentPage - 1);
                 }
               }),
               const SizedBox(width: 6),
@@ -292,21 +225,21 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
                   for (int i = 1; i <= lastPage; i++) {
                     if (i == 1 ||
                         i == lastPage ||
-                        (i >= _currentPage - 1 && i <= _currentPage + 1)) {
+                        (i >= currentPage - 1 && i <= currentPage + 1)) {
                       buttons.add(
                         GestureDetector(
                           onTap: () {
-                            if (_currentPage != i) {
-                              setState(() => _currentPage = i);
+                            if (currentPage != i) {
+                              provider.goToPage(i);
                             }
                           },
                           child: Padding(
                             padding: const EdgeInsets.only(right: 4),
-                            child: _buildPageNumButton('$i', _currentPage == i),
+                            child: _buildPageNumButton('$i', currentPage == i),
                           ),
                         ),
                       );
-                    } else if (i == _currentPage - 2 || i == _currentPage + 2) {
+                    } else if (i == currentPage - 2 || i == currentPage + 2) {
                       buttons.add(
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 4),
@@ -325,9 +258,9 @@ class _SharingSessionPageState extends State<SharingSessionPage> {
                 },
               ),
               const SizedBox(width: 2),
-              _buildPageArrow(Icons.chevron_right_rounded, _currentPage < lastPage, () {
-                if (_currentPage < lastPage) {
-                  setState(() => _currentPage++);
+              _buildPageArrow(Icons.chevron_right_rounded, currentPage < lastPage, () {
+                if (currentPage < lastPage) {
+                  provider.goToPage(currentPage + 1);
                 }
               }),
             ],

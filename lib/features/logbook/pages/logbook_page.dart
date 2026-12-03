@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../core/constants.dart';
 import 'package:intl/intl.dart';
-import '../../shared/theme/app_theme.dart';
-import '../../core/storage.dart';
 import 'package:provider/provider.dart';
-import '../auth/auth_provider.dart';
-import 'logbook_service.dart';
+import '../../../core/constants.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../providers/logbook_provider.dart';
 import 'logbook_form_page.dart';
 
 class LogbookPage extends StatefulWidget {
@@ -16,26 +15,10 @@ class LogbookPage extends StatefulWidget {
 }
 
 class _LogbookPageState extends State<LogbookPage> {
-  final LogbookService _logbookService = LogbookService();
-  bool _isLoading = true;
-  List<dynamic> _logbooks = [];
-  String? _token;
-
-  // Pagination state (10 logbook per halaman)
-  int _currentPage = 1;
-  static const int _itemsPerPage = 10;
-
   @override
   void initState() {
     super.initState();
-    _loadToken();
-    _fetchLogbooks();
-    _logbookService.listenAndSync();
-  }
-
-  Future<void> _loadToken() async {
-    _token = await AppStorage.getToken();
-    if (mounted) setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchLogbooks());
   }
 
   Future<void> _deleteLogbook(int id) async {
@@ -58,66 +41,43 @@ class _LogbookPageState extends State<LogbookPage> {
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
-    setState(() => _isLoading = true);
     try {
-      await _logbookService.deleteLogbook(id);
+      await context.read<LogbookProvider>().deleteLogbook(id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Logbook berhasil dihapus')),
         );
       }
-      _fetchLogbooks();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal menghapus logbook: $e')),
         );
-        setState(() => _isLoading = false);
       }
     }
   }
 
   Future<void> _fetchLogbooks() async {
-    setState(() => _isLoading = true);
     try {
-      final data = await _logbookService.getLogbooks();
-      if (mounted) {
-        setState(() {
-          _logbooks = data['data'] ?? [];
-          _currentPage = 1;
-        });
-      }
+      await context.read<LogbookProvider>().fetchLogbooks();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal memuat logbook: $e')),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final isActive = context.watch<AuthProvider>().isInternActive;
-
-    final int totalItems = _logbooks.length;
-    final int lastPage =
-        totalItems > 0 ? (totalItems / _itemsPerPage).ceil() : 1;
-
-    if (_currentPage > lastPage && lastPage > 0) {
-      _currentPage = lastPage;
-    }
-
-    final int startIndex = (_currentPage - 1) * _itemsPerPage;
-    final int endIndex = (startIndex + _itemsPerPage).clamp(0, totalItems);
-    final paginatedLogbooks = _logbooks.sublist(
-      startIndex.clamp(0, totalItems),
-      endIndex,
-    );
+    final provider = context.watch<LogbookProvider>();
+    final logbooks = provider.logbooks;
+    final paginatedLogbooks = provider.paginatedLogbooks;
+    final lastPage = provider.lastPage;
 
     return Scaffold(
       appBar: AppBar(
@@ -131,9 +91,9 @@ class _LogbookPageState extends State<LogbookPage> {
           ),
         ],
       ),
-      body: _isLoading
+      body: provider.isLoading || !provider.hasLoaded
           ? const Center(child: CircularProgressIndicator())
-          : _logbooks.isEmpty
+          : logbooks.isEmpty
               ? _buildEmptyState()
               : RefreshIndicator(
                   onRefresh: _fetchLogbooks,
@@ -148,7 +108,7 @@ class _LogbookPageState extends State<LogbookPage> {
                     },
                   ),
                 ),
-      bottomNavigationBar: (_logbooks.isNotEmpty || isActive)
+      bottomNavigationBar: (logbooks.isNotEmpty || isActive)
           ? Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               decoration: BoxDecoration(
@@ -170,7 +130,7 @@ class _LogbookPageState extends State<LogbookPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_logbooks.isNotEmpty) ...[
+                    if (logbooks.isNotEmpty) ...[
                       _buildPaginationRow(lastPage),
                       if (isActive) const SizedBox(height: 12),
                     ],
@@ -178,15 +138,13 @@ class _LogbookPageState extends State<LogbookPage> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final result = await Navigator.push(
+                          // Daftar dimuat ulang oleh LogbookProvider setelah simpan.
+                          onPressed: () {
+                            Navigator.push(
                               context,
                               MaterialPageRoute(
                                   builder: (context) => const LogbookFormPage()),
                             );
-                            if (result == true) {
-                              _fetchLogbooks(); // Refresh after adding
-                            }
                           },
                           icon: const Icon(Icons.add_rounded),
                           label: const Text(
@@ -242,6 +200,7 @@ class _LogbookPageState extends State<LogbookPage> {
   }
 
   Widget _buildLogbookCard(Map<String, dynamic> item) {
+    final token = context.watch<AuthProvider>().token;
     final date = DateTime.tryParse(item['date'] ?? '') ?? DateTime.now();
     final formattedDate = DateFormat('dd MMM yyyy').format(date);
     final activity = item['activity'] ?? 'Tidak ada aktivitas';
@@ -294,13 +253,12 @@ class _LogbookPageState extends State<LogbookPage> {
                       icon: const Icon(Icons.more_vert, size: 20, color: AppColors.outline),
                       onSelected: (value) async {
                         if (value == 'edit') {
-                          final result = await Navigator.push(
+                          Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => LogbookFormPage(initialData: item),
                             ),
                           );
-                          if (result == true) _fetchLogbooks();
                         } else if (value == 'delete') {
                           _deleteLogbook(item['id'] as int);
                         }
@@ -334,7 +292,7 @@ class _LogbookPageState extends State<LogbookPage> {
             ],
           ),
           const Divider(height: 24),
-          if (item['photo_url'] != null && _token != null) ...[
+          if (item['photo_url'] != null && token != null) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.card),
               child: Image.network(
@@ -342,7 +300,7 @@ class _LogbookPageState extends State<LogbookPage> {
                 width: double.infinity,
                 height: 200,
                 fit: BoxFit.cover,
-                headers: {'Authorization': 'Bearer $_token'},
+                headers: {'Authorization': 'Bearer $token'},
                 errorBuilder: (context, error, stackTrace) {
                   debugPrint('[Logbook] Gagal memuat foto: ${item['photo_url']}');
                   debugPrint('[Logbook] Error: $error');
@@ -373,12 +331,14 @@ class _LogbookPageState extends State<LogbookPage> {
   }
 
   Widget _buildPaginationRow(int lastPage) {
+    final provider = context.read<LogbookProvider>();
+    final currentPage = provider.currentPage;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Flexible(
           child: Text(
-            'Halaman $_currentPage / $lastPage',
+            'Halaman $currentPage / $lastPage',
             style: const TextStyle(
               fontSize: 12,
               color: AppColors.outline,
@@ -391,16 +351,16 @@ class _LogbookPageState extends State<LogbookPage> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildPageArrow(Icons.chevron_left_rounded, _currentPage > 1, () {
-              if (_currentPage > 1) {
-                setState(() => _currentPage--);
+            _buildPageArrow(Icons.chevron_left_rounded, currentPage > 1, () {
+              if (currentPage > 1) {
+                provider.goToPage(currentPage - 1);
               }
             }),
             const SizedBox(width: 4),
             Builder(
               builder: (context) {
                 List<Widget> buttons = [];
-                final pagesToShow = <int>{1, _currentPage, lastPage}.toList()..sort();
+                final pagesToShow = <int>{1, currentPage, lastPage}.toList()..sort();
                 for (int i = 0; i < pagesToShow.length; i++) {
                   final pageNum = pagesToShow[i];
                   if (i > 0 && pageNum - pagesToShow[i - 1] > 1) {
@@ -421,13 +381,13 @@ class _LogbookPageState extends State<LogbookPage> {
                   buttons.add(
                     GestureDetector(
                       onTap: () {
-                        if (_currentPage != pageNum) {
-                          setState(() => _currentPage = pageNum);
+                        if (currentPage != pageNum) {
+                          provider.goToPage(pageNum);
                         }
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: _buildPageNumButton('$pageNum', _currentPage == pageNum),
+                        child: _buildPageNumButton('$pageNum', currentPage == pageNum),
                       ),
                     ),
                   );
@@ -436,9 +396,9 @@ class _LogbookPageState extends State<LogbookPage> {
               },
             ),
             const SizedBox(width: 4),
-            _buildPageArrow(Icons.chevron_right_rounded, _currentPage < lastPage, () {
-              if (_currentPage < lastPage) {
-                setState(() => _currentPage++);
+            _buildPageArrow(Icons.chevron_right_rounded, currentPage < lastPage, () {
+              if (currentPage < lastPage) {
+                provider.goToPage(currentPage + 1);
               }
             }),
           ],

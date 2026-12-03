@@ -1,10 +1,11 @@
 import 'dart:io';
-import '../../core/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../models/sharing_session.dart';
-import '../../shared/theme/app_theme.dart';
-import 'sharing_session_service.dart';
+import 'package:provider/provider.dart';
+import '../../../core/constants.dart';
+import '../../../models/sharing_session.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../providers/sharing_session_provider.dart';
 
 class SharingSessionEditPage extends StatefulWidget {
   final SharingSession session;
@@ -20,14 +21,12 @@ class SharingSessionEditPage extends StatefulWidget {
 
 class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
   final _formKey = GlobalKey<FormState>();
-  final SharingSessionService _service = SharingSessionService();
   final ImagePicker _picker = ImagePicker();
 
   late TextEditingController _titleController;
   late TextEditingController _descriptionController;
-  
+
   File? _selectedPhoto;
-  bool _isLoading = false;
 
   @override
   void initState() {
@@ -61,13 +60,9 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
-
     try {
-      final updatedSession = await _service.updateMateri(
-        widget.session.id,
+      final updatedSession = await context.read<SharingSessionProvider>().updateMateri(
+        widget.session,
         title: widget.session.isSpeaker ? _titleController.text : null,
         description: widget.session.isSpeaker ? _descriptionController.text : null,
         photo: widget.session.isModerator ? _selectedPhoto : null,
@@ -88,22 +83,18 @@ class _SharingSessionEditPageState extends State<SharingSessionEditPage> {
           ),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSaving = context.watch<SharingSessionProvider>().isSaving;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Edit Sharing Session'),
       ),
-      body: _isLoading
+      body: isSaving
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import '../../shared/theme/app_theme.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../auth/auth_provider.dart';
-import 'micro_skill_service.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../data/micro_skill_service.dart';
+import '../providers/micro_skill_provider.dart';
 
 class MicroSkillDetailPage extends StatefulWidget {
   final String? suggestedTitle;
@@ -20,11 +21,9 @@ class _MicroSkillDetailPageState extends State<MicroSkillDetailPage> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
-  final _microSkillService = MicroSkillService();
-  
+
   PlatformFile? _selectedFile;
-  bool _isLoading = false;
-  
+
   String? _selectedDropdownTitle;
   bool _isCustomTitle = false;
 
@@ -87,23 +86,14 @@ class _MicroSkillDetailPageState extends State<MicroSkillDetailPage> {
       return;
     }
 
-    setState(() => _isLoading = true);
     try {
-      if (widget.existingSubmission != null) {
-        await _microSkillService.updateSkill(
-          widget.existingSubmission!['id'],
-          title: _titleController.text,
-          description: _descController.text,
-          evidence: _selectedFile,
-        );
-      } else {
-        await _microSkillService.submitSkill(
-          title: _titleController.text,
-          description: _descController.text,
-          evidence: _selectedFile!,
-        );
-      }
-      
+      await context.read<MicroSkillProvider>().saveSkill(
+            id: widget.existingSubmission?['id'] as int?,
+            title: _titleController.text,
+            description: _descController.text,
+            evidence: _selectedFile,
+          );
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -122,14 +112,13 @@ class _MicroSkillDetailPageState extends State<MicroSkillDetailPage> {
           ),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final isSaving = context.watch<MicroSkillProvider>().isSaving;
 
     return Scaffold(
       appBar: AppBar(
@@ -321,12 +310,12 @@ class _MicroSkillDetailPageState extends State<MicroSkillDetailPage> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _submitTask,
+                  onPressed: isSaving ? null : _submitTask,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                   ),
-                  child: _isLoading
+                  child: isSaving
                       ? const SizedBox(
                           height: 24,
                           width: 24,
